@@ -128,4 +128,12 @@ cross_platform_build: n/a (Node.js/TypeScript, no GOOS/GOARCH matrix; `npx tsc -
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-_<pending sync-phase>_
+sync_status: audit-ready
+sync_complete_at: 2026-12-09
+sync_commit_sha: pending-backfill-SPEC-API-002-sync
+changelog_entry_position: CHANGELOG.md [Unreleased] → Added, second entry (after SPEC-DB-001, same section)
+readme_updated: true (README.md §"지금까지 구현된 것" split into Core Connector Layer / MCP 서버 subsections)
+mx_tags_validated: true — `server.ts` (`createServer`, existing @MX:ANCHOR), `ConnectionRegistry.ts` (existing @MX:ANCHOR), `schemas/connections.ts` (existing @MX:NOTE) reviewed; all three tool-registration points already carry adequate annotations from the run-phase commit — no additional tags required.
+frontmatter_status_transitions:
+  spec_md: "in-progress → completed (this commit)"
+  updated_date: "2026-12-08 → 2026-12-09"
