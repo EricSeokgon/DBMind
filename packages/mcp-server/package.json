@@ -1,0 +1,21 @@
+{
+  "name": "@dbmind/mcp-server",
+  "version": "0.1.0",
+  "description": "DBMind MCP server — exposes list_connections, introspect_schema, and execute_read_query as MCP tools, delegating to @dbmind/core's Connector layer",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@dbmind/core": "0.1.0",
+    "@dbmind/connector-postgresql": "0.1.0",
+    "@dbmind/connector-oracle": "0.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}

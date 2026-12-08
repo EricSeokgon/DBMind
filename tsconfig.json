@@ -3,6 +3,7 @@
   "references": [
     { "path": "packages/core" },
     { "path": "packages/connector-postgresql" },
-    { "path": "packages/connector-oracle" }
+    { "path": "packages/connector-oracle" },
+    { "path": "packages/mcp-server" }
   ]
 }

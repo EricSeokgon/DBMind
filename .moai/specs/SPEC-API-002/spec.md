@@ -2,9 +2,9 @@
 id: SPEC-API-002
 title: "MCP 서버 — 스키마 조회 및 읽기 전용 쿼리 실행 도구 노출"
 version: "0.1.0"
-status: draft
+status: in-progress
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 author: ircp
 priority: P1
 phase: "v0.1.0"
