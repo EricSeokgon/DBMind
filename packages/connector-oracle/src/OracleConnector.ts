@@ -15,7 +15,7 @@ import type {
   ExecuteReadQueryOutcome,
   IntrospectSchemaOutcome
 } from "@dbmind/core";
-import { createConnectorError } from "@dbmind/core";
+import { assertReadOnlyQuery, createConnectorError, ReadOnlyViolationError } from "@dbmind/core";
 import { mapOracleError } from "./errorMapping.js";
 import { buildOracleSchemaIR } from "./schemaMapping.js";
 import type { OracleColumnRow, OracleForeignKeyRow, OracleIndexRow, OraclePrimaryKeyRow } from "./schemaMapping.js";
@@ -24,7 +24,7 @@ import type { OracleColumnRow, OracleForeignKeyRow, OracleIndexRow, OraclePrimar
  * engine-local — this type never crosses the public {@link Connector} surface. */
 interface OracleDbConnection {
   close(): Promise<void>;
-  execute(sql: string, ...rest: unknown[]): Promise<{ rows?: unknown[] }>;
+  execute(sql: string, ...rest: unknown[]): Promise<{ rows?: unknown[]; metaData?: { name: string }[] }>;
 }
 
 function buildConnectString(config: ConnectionConfig): string {
@@ -161,11 +161,25 @@ export class OracleConnector implements Connector {
     }
   }
 
-  // @MX:TODO: [AUTO] M5에서 executeReadQuery 구현 (read-only 경계 검증 + 쿼리 실행)
-  async executeReadQuery(_sql: string): Promise<ExecuteReadQueryOutcome> {
+  async executeReadQuery(sql: string): Promise<ExecuteReadQueryOutcome> {
     if (!this.connection) {
       return createConnectorError("not_connected", "executeReadQuery() called before connect()");
     }
-    return createConnectorError("unknown", "executeReadQuery() not yet implemented (M5)");
+    try {
+      assertReadOnlyQuery(sql);
+    } catch (err) {
+      if (err instanceof ReadOnlyViolationError) {
+        return createConnectorError("read_only_violation", err.message);
+      }
+      throw err;
+    }
+    try {
+      const result = await this.connection.execute(sql);
+      const columns = (result.metaData ?? []).map((m) => m.name);
+      const rows = (result.rows ?? []) as unknown[][];
+      return { columns, rows };
+    } catch (err) {
+      return mapOracleError(err);
+    }
   }
 }

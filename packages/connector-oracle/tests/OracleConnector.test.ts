@@ -168,3 +168,63 @@ describe("OracleConnector.introspectSchema (M4, REQ-002, REQ-005)", () => {
     expect(isConnectorError(outcome)).toBe(true);
   });
 });
+
+describe("OracleConnector.executeReadQuery (M5, REQ-006, REQ-009)", () => {
+  beforeEach(() => {
+    mockGetConnection.mockReset();
+    mockClose.mockReset();
+    mockExecute.mockReset();
+  });
+
+  it("returns a structured not_connected error when called before connect()", async () => {
+    const connector = new OracleConnector();
+    const outcome = await connector.executeReadQuery("SELECT 1 FROM dual");
+    expect(isConnectorError(outcome)).toBe(true);
+    if (isConnectorError(outcome)) {
+      expect(outcome.reason).toBe("not_connected");
+    }
+  });
+
+  it("routes a valid SELECT to oracledb and returns normalized row/column results (AC-004)", async () => {
+    mockGetConnection.mockResolvedValue({ close: mockClose, execute: mockExecute });
+    mockExecute.mockResolvedValue({
+      metaData: [{ name: "ID" }, { name: "EMAIL" }],
+      rows: [[1, "a@b.com"]]
+    });
+    const connector = new OracleConnector();
+    await connector.connect(validConfig);
+
+    const outcome = await connector.executeReadQuery("SELECT id, email FROM users");
+
+    expect(isConnectorError(outcome)).toBe(false);
+    if (!isConnectorError(outcome)) {
+      expect(outcome.columns).toEqual(["ID", "EMAIL"]);
+      expect(outcome.rows).toEqual([[1, "a@b.com"]]);
+    }
+  });
+
+  it("rejects a DDL/DML statement without executing it (AC-007, REQ-009)", async () => {
+    mockGetConnection.mockResolvedValue({ close: mockClose, execute: mockExecute });
+    const connector = new OracleConnector();
+    await connector.connect(validConfig);
+
+    const outcome = await connector.executeReadQuery("DELETE FROM users");
+
+    expect(isConnectorError(outcome)).toBe(true);
+    if (isConnectorError(outcome)) {
+      expect(outcome.reason).toBe("read_only_violation");
+    }
+    expect(mockExecute).not.toHaveBeenCalled();
+  });
+
+  it("surfaces a structured error (not an unhandled exception) when the query itself fails", async () => {
+    mockGetConnection.mockResolvedValue({ close: mockClose, execute: mockExecute });
+    mockExecute.mockRejectedValue(new Error("ORA-00942: table or view does not exist"));
+    const connector = new OracleConnector();
+    await connector.connect(validConfig);
+
+    const outcome = await connector.executeReadQuery("SELECT * FROM missing");
+
+    expect(isConnectorError(outcome)).toBe(true);
+  });
+});

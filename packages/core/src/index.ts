@@ -23,3 +23,5 @@ export { createEmptySchemaIR } from "./schema/ir.js";
 
 export type { ConnectorErrorReason, ConnectorError } from "./errors/ConnectorError.js";
 export { createConnectorError, isConnectorError } from "./errors/ConnectorError.js";
+
+export { isReadOnlyQuery, assertReadOnlyQuery, ReadOnlyViolationError } from "./safety/readOnlyGuard.js";

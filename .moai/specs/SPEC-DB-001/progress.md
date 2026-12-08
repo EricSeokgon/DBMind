@@ -70,6 +70,17 @@ Justification: SPEC-DB-001 is single-domain (TypeScript backend) coding-heavy im
 - Cumulative suite after M4: `npx vitest run` → **7 test files, 73 tests, all passed**.
 - Residual-risk carried forward from M2/M3 (no live DB in this environment): the 4-query SQL text itself (`information_schema`/`pg_catalog` for PG, `ALL_*` data-dictionary views for Oracle) has NOT been executed against a real server — only the row→IR mapping logic and the call-count/wiring are verified. A live-database integration pass remains a gap (see final report).
 
+### M5 — executeReadQuery + read-only 경계 검증 (AC-004, AC-007, REQ-006, REQ-009)
+
+- **Status**: DONE
+- **RED**: `packages/core/tests/readOnlyGuard.test.ts` before `readOnlyGuard.ts` existed → module-load failure, 0 tests. Then `executeReadQuery` wiring tests in both `*Connector.test.ts` before the real method existed (stub still active) → 2 assertion failures each (`isConnectorError(outcome)` expected false got true; `reason` expected `read_only_violation` got `unknown`), confirming RED against the M2/M3 stubs.
+- **GREEN — shared safety module**: `packages/core/src/safety/readOnlyGuard.ts` (`isReadOnlyQuery`, `assertReadOnlyQuery`, `ReadOnlyViolationError`) — whitelist-based per plan.md §5 risk mitigation: strips SQL comments first (prevents hiding DDL/DML behind `/* ... */` or `--`), rejects stacked statements (`;`-separated multiple non-empty segments), requires the single remaining statement to start with `SELECT` or `WITH...SELECT`, and defense-in-depth rejects a forbidden-keyword list (INSERT/UPDATE/DELETE/DROP/ALTER/CREATE/TRUNCATE/GRANT/REVOKE/MERGE/REPLACE/EXEC/EXECUTE/CALL/LOCK/VACUUM/COPY) anywhere in the body. 18 tests passing (valid SELECT/CTE accepted, every DDL/DML keyword rejected, stacked-statement rejected, comment-hidden DDL rejected, empty input rejected, non-whitelisted keyword like EXPLAIN rejected).
+- **GREEN — both connectors' executeReadQuery**: both call `assertReadOnlyQuery(sql)` BEFORE touching the driver (verified by `expect(mockQuery/mockExecute).not.toHaveBeenCalled()` on the DDL/DML-rejection test — the read-only boundary rejects before any driver call per AC-007's "쿼리가 실행되지 않고" requirement); on violation, catch `ReadOnlyViolationError` and return `{status:"error", reason:"read_only_violation"}` (never throw to the caller, satisfying REQ-007's "구조화된 에러 상태" requirement even for this failure mode); on a passing query, route to the driver and normalize `pg`'s `{fields,rows}` / `oracledb`'s `{metaData,rows}` shapes into the common `{columns, rows}` `QueryResult`. 13 (pg) + 14 (oracle) = 27 tests passing.
+- **Typecheck**: `npx tsc -b` → exit 0 in all 3 packages.
+- Cumulative suite after M5: `npx vitest run` → **8 test files, 99 tests, all passed**.
+- All 4 `Connector` methods are now fully implemented in both adapters (no remaining `@MX:TODO` stubs for `introspectSchema`/`executeReadQuery`).
+- **Residual-risk (AC-007 defense-in-depth)**: plan.md §5 also names a driver-level read-only session/transaction option as a complementary layer to the application-level whitelist implemented here; that driver-level layer is NOT implemented in this SPEC (out of scope per spec.md §6 — write-safety flows are a separate future SPEC) and remains a documented hardening opportunity, not a gap in THIS SPEC's required scope.
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 _<pending — updated after all milestones complete>_

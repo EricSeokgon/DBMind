@@ -164,3 +164,65 @@ describe("PostgresConnector.introspectSchema (M4, REQ-002, REQ-005)", () => {
     expect(isConnectorError(outcome)).toBe(true);
   });
 });
+
+describe("PostgresConnector.executeReadQuery (M5, REQ-006, REQ-009)", () => {
+  beforeEach(() => {
+    mockConnect.mockReset();
+    mockEnd.mockReset();
+    mockRelease.mockReset();
+    mockQuery.mockReset();
+  });
+
+  it("returns a structured not_connected error when called before connect()", async () => {
+    const connector = new PostgresConnector();
+    const outcome = await connector.executeReadQuery("SELECT 1");
+    expect(isConnectorError(outcome)).toBe(true);
+    if (isConnectorError(outcome)) {
+      expect(outcome.reason).toBe("not_connected");
+    }
+  });
+
+  it("routes a valid SELECT to pg and returns normalized row/column results (AC-004)", async () => {
+    mockConnect.mockResolvedValue({ release: mockRelease, query: mockQuery });
+    mockQuery.mockResolvedValue({
+      fields: [{ name: "id" }, { name: "email" }],
+      rows: [{ id: 1, email: "a@b.com" }]
+    });
+    const connector = new PostgresConnector();
+    await connector.connect(validConfig);
+
+    const outcome = await connector.executeReadQuery("SELECT id, email FROM users");
+
+    expect(isConnectorError(outcome)).toBe(false);
+    if (!isConnectorError(outcome)) {
+      expect(outcome.columns).toEqual(["id", "email"]);
+      expect(outcome.rows).toEqual([[1, "a@b.com"]]);
+    }
+  });
+
+  it("rejects a DDL/DML statement without executing it (AC-007, REQ-009)", async () => {
+    mockConnect.mockResolvedValue({ release: mockRelease, query: mockQuery });
+    const connector = new PostgresConnector();
+    await connector.connect(validConfig);
+
+    const outcome = await connector.executeReadQuery("DROP TABLE users");
+
+    expect(isConnectorError(outcome)).toBe(true);
+    if (isConnectorError(outcome)) {
+      expect(outcome.reason).toBe("read_only_violation");
+    }
+    // the read-only boundary MUST reject before the driver is ever invoked
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  it("surfaces a structured error (not an unhandled exception) when the query itself fails", async () => {
+    mockConnect.mockResolvedValue({ release: mockRelease, query: mockQuery });
+    mockQuery.mockRejectedValue(new Error("relation \"missing\" does not exist"));
+    const connector = new PostgresConnector();
+    await connector.connect(validConfig);
+
+    const outcome = await connector.executeReadQuery("SELECT * FROM missing");
+
+    expect(isConnectorError(outcome)).toBe(true);
+  });
+});
