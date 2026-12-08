@@ -9,14 +9,15 @@ const mockConnect = vi.fn();
 const mockEnd = vi.fn();
 const mockRelease = vi.fn();
 const mockQuery = vi.fn();
+const mockPoolConstructor = vi.fn().mockImplementation(() => ({
+  connect: mockConnect,
+  end: mockEnd,
+  query: mockQuery
+}));
 
 vi.mock("pg", () => {
   return {
-    Pool: vi.fn().mockImplementation(() => ({
-      connect: mockConnect,
-      end: mockEnd,
-      query: mockQuery
-    }))
+    Pool: mockPoolConstructor
   };
 });
 
@@ -33,6 +34,7 @@ const validConfig: ConnectionConfig = {
 describe("PostgresConnector.connect / disconnect (M2, REQ-004)", () => {
   beforeEach(() => {
     mockConnect.mockReset();
+    mockPoolConstructor.mockClear();
     mockEnd.mockReset();
     mockRelease.mockReset();
     mockQuery.mockReset();
@@ -104,6 +106,7 @@ describe("PostgresConnector.connect / disconnect (M2, REQ-004)", () => {
 describe("PostgresConnector.introspectSchema (M4, REQ-002, REQ-005)", () => {
   beforeEach(() => {
     mockConnect.mockReset();
+    mockPoolConstructor.mockClear();
     mockEnd.mockReset();
     mockRelease.mockReset();
     mockQuery.mockReset();
@@ -168,6 +171,7 @@ describe("PostgresConnector.introspectSchema (M4, REQ-002, REQ-005)", () => {
 describe("PostgresConnector.executeReadQuery (M5, REQ-006, REQ-009)", () => {
   beforeEach(() => {
     mockConnect.mockReset();
+    mockPoolConstructor.mockClear();
     mockEnd.mockReset();
     mockRelease.mockReset();
     mockQuery.mockReset();
@@ -224,5 +228,34 @@ describe("PostgresConnector.executeReadQuery (M5, REQ-006, REQ-009)", () => {
     const outcome = await connector.executeReadQuery("SELECT * FROM missing");
 
     expect(isConnectorError(outcome)).toBe(true);
+  });
+});
+
+describe("PostgresConnector connection pooling reuse (M8, Optional, AC-009)", () => {
+  beforeEach(() => {
+    mockConnect.mockReset();
+    mockPoolConstructor.mockClear();
+    mockEnd.mockReset();
+    mockRelease.mockReset();
+    mockQuery.mockReset();
+  });
+
+  it("reuses the single pg.Pool across repeated executeReadQuery calls (no new raw connection-open per call)", async () => {
+    mockConnect.mockResolvedValue({ release: mockRelease, query: mockQuery });
+    mockQuery.mockResolvedValue({ fields: [{ name: "n" }], rows: [{ n: 1 }] });
+    const connector = new PostgresConnector();
+    await connector.connect(validConfig);
+
+    await connector.executeReadQuery("SELECT 1 AS n");
+    await connector.executeReadQuery("SELECT 1 AS n");
+    await connector.executeReadQuery("SELECT 1 AS n");
+
+    // exactly one Pool was constructed for this connector's lifetime — `pg`'s
+    // own internal pooling (pool.query() acquires/releases a client per call
+    // from its managed pool) is what satisfies REQ-010's "재사용" requirement;
+    // the adapter itself must not open a second raw connection/pool per query.
+    expect(mockPoolConstructor).toHaveBeenCalledTimes(1);
+    expect(mockConnect).toHaveBeenCalledTimes(1); // the one connectivity-check acquire in connect()
+    expect(mockQuery).toHaveBeenCalledTimes(3); // 3 queries, routed through the SAME pool
   });
 });

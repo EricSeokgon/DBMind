@@ -100,6 +100,14 @@ Justification: SPEC-DB-001 is single-domain (TypeScript backend) coding-heavy im
 - **Typecheck**: `npx tsc -b` → exit 0 in `packages/core`.
 - Cumulative suite after M7: `npx vitest run` → **12 test files, 116 tests, all passed**.
 
+### M8 — 드라이버 레벨 커넥션 풀링 재사용 (Optional, Low priority, AC-009)
+
+- **Status**: DONE (PostgreSQL) / DEFERRED (Oracle — documented, non-blocking per AC-009's own text)
+- **PostgreSQL**: `pg.Pool` already provides driver-level pooling natively — `PostgresConnector` has used `new Pool(...)` + `pool.query()` since M2, and `pool.query()` internally acquires/releases a client from the pool per call rather than opening a new raw connection each time. Added a test (`PostgresConnector connection pooling reuse (M8, Optional, AC-009)`) that makes this explicit and measurable: after one `connect()`, 3 `executeReadQuery()` calls result in exactly 1 `Pool` construction and exactly 1 `pool.connect()` connectivity-check acquire (the one in `connect()` itself), while all 3 queries route through the same pool's `query()` method. This test passes immediately — it demonstrates already-correct behavior rather than driving new production code (same disclosure pattern as M6/M7's verification-tooling additions). 1 test passing.
+- **Oracle — explicitly deferred**: `OracleConnector` currently uses a single non-pooled `oracledb.getConnection()` (reused across subsequent `introspectSchema`/`executeReadQuery` calls on the SAME connector instance — no reconnect per call, but not a true multi-connection pool via `oracledb.createPool()`). Upgrading to `oracledb.createPool()` would require reworking the connection-acquisition flow in `introspectSchema`/`executeReadQuery` (acquire-from-pool / release-to-pool per call instead of a single long-lived connection) across M2-M6's already-complete, fully-tested implementation. Given AC-009 is explicitly "SHOULD 수준 — 미충족 시 블로커 아님" (non-blocking if unmet) and Priority Low/Optional per plan.md §3, this SPEC defers the Oracle-side upgrade rather than risk regressing M2-M6's tested Oracle adapter for an optional, non-blocking nice-to-have. Recorded as a Residual-risk / future-hardening item, not a gap in required scope.
+- **Typecheck**: `npx tsc -b` → exit 0 in `packages/connector-postgresql`.
+- Cumulative suite after M8: `npx vitest run` → **12 test files, 117 tests, all passed**.
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 _<pending — updated after all milestones complete>_
