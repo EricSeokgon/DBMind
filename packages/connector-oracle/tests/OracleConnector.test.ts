@@ -1,0 +1,114 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { isConnectorError, isConnectionSuccess } from "@dbmind/core";
+import type { ConnectionConfig } from "@dbmind/core";
+
+// Mock `oracledb` so these are unit tests against the adapter's logic, not an
+// integration test requiring a live Oracle server (none guaranteed in this
+// environment). Thin mode requires no Instant Client / native binding, so a
+// mock here faithfully represents what Thin mode's JS-only surface looks like.
+const mockGetConnection = vi.fn();
+const mockClose = vi.fn();
+const mockExecute = vi.fn();
+
+vi.mock("oracledb", () => {
+  return {
+    default: {
+      getConnection: mockGetConnection,
+      OUT_FORMAT_OBJECT: 4002
+    },
+    getConnection: mockGetConnection,
+    OUT_FORMAT_OBJECT: 4002
+  };
+});
+
+const { OracleConnector } = await import("../src/OracleConnector.js");
+
+const validConfig: ConnectionConfig = {
+  host: "localhost",
+  port: 1521,
+  user: "testuser",
+  password: "testpass",
+  database: "ORCLPDB1"
+};
+
+describe("OracleConnector.connect / disconnect (M3, REQ-003, Thin mode)", () => {
+  beforeEach(() => {
+    mockGetConnection.mockReset();
+    mockClose.mockReset();
+    mockExecute.mockReset();
+  });
+
+  it("connect() resolves to connected status on successful connection acquisition (AC-002)", async () => {
+    mockGetConnection.mockResolvedValue({ close: mockClose, execute: mockExecute });
+    const connector = new OracleConnector();
+
+    const outcome = await connector.connect(validConfig);
+
+    expect(isConnectionSuccess(outcome)).toBe(true);
+  });
+
+  it("connect() builds an easy-connect connectString from host/port/database", async () => {
+    mockGetConnection.mockResolvedValue({ close: mockClose, execute: mockExecute });
+    const connector = new OracleConnector();
+
+    await connector.connect(validConfig);
+
+    expect(mockGetConnection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user: "testuser",
+        password: "testpass",
+        connectString: "localhost:1521/ORCLPDB1"
+      })
+    );
+  });
+
+  it("connect() surfaces a structured auth_failed error on invalid credentials (AC-005, REQ-007)", async () => {
+    const authError = new Error("ORA-01017: invalid username/password; logon denied");
+    mockGetConnection.mockRejectedValue(authError);
+    const connector = new OracleConnector();
+
+    const outcome = await connector.connect(validConfig);
+
+    expect(isConnectorError(outcome)).toBe(true);
+    if (isConnectorError(outcome)) {
+      expect(outcome.reason).toBe("auth_failed");
+    }
+  });
+
+  it("connect() surfaces a structured unreachable error when the listener cannot be reached (AC-006, REQ-007)", async () => {
+    const netError = new Error("ORA-12541: TNS:no listener");
+    mockGetConnection.mockRejectedValue(netError);
+    const connector = new OracleConnector();
+
+    const outcome = await connector.connect(validConfig);
+
+    expect(isConnectorError(outcome)).toBe(true);
+    if (isConnectorError(outcome)) {
+      expect(outcome.reason).toBe("unreachable");
+    }
+  });
+
+  it("connect() does NOT throw an unhandled exception on failure (REQ-007)", async () => {
+    mockGetConnection.mockRejectedValue(new Error("boom"));
+    const connector = new OracleConnector();
+
+    await expect(connector.connect(validConfig)).resolves.toBeDefined();
+  });
+
+  it("disconnect() closes the connection when connected", async () => {
+    mockGetConnection.mockResolvedValue({ close: mockClose, execute: mockExecute });
+    mockClose.mockResolvedValue(undefined);
+    const connector = new OracleConnector();
+    await connector.connect(validConfig);
+
+    await connector.disconnect();
+
+    expect(mockClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("disconnect() is a no-op when never connected (does not throw)", async () => {
+    const connector = new OracleConnector();
+    await expect(connector.disconnect()).resolves.toBeUndefined();
+    expect(mockClose).not.toHaveBeenCalled();
+  });
+});

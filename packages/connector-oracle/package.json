@@ -14,5 +14,8 @@
   "dependencies": {
     "@dbmind/core": "0.1.0",
     "oracledb": "^6.6.0"
+  },
+  "devDependencies": {
+    "@types/oracledb": "^6.5.2"
   }
 }

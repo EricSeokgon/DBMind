@@ -46,6 +46,18 @@ Justification: SPEC-DB-001 is single-domain (TypeScript backend) coding-heavy im
 - `introspectSchema` / `executeReadQuery` stubbed with `@MX:TODO` (resolved in M4/M5) — required by the `Connector` interface contract but not yet behaviorally implemented; each stub currently returns a structured `not_connected` / `unknown` error rather than the real feature, so the interface compiles and `connect`/`disconnect` are fully testable in isolation.
 - No real PostgreSQL server available in this environment (Docker daemon not running — `docker ps` → `dial unix /var/run/docker.sock: connect: no such file or directory`). AC-001/AC-005/AC-006 verified against mocks; a live-server integration pass is a **Residual-risk**, not skipped silently (see final report).
 
+### M3 — Oracle adapter connect/disconnect (packages/connector-oracle, Thin mode)
+
+- **Status**: DONE
+- **RED**: `npx vitest run packages/connector-oracle/tests` before `OracleConnector.ts` existed → `Failed to load url ../src/OracleConnector.js ... Does the file exist?`, 0 tests collected.
+- **GREEN**: implemented `OracleConnector` (connect/disconnect over `oracledb.getConnection()`, mocked in tests via `vi.mock("oracledb")`, easy-connect `connectString` built as `host:port/database`) + `errorMapping.ts` (`mapOracleError`: ORA-01017/01015 → `auth_failed`, ORA-12541/12154 → `unreachable`, ORA-12170/12535/timeout-message → `timeout`, else → `unknown`). Re-ran → 7/7 tests passed (connect success, connectString construction, auth_failed, unreachable, no-unhandled-exception, disconnect-closes-connection, disconnect-no-op-when-unconnected).
+- **Thin mode**: adapter never calls `oracledb.initOracleClient()`, so it stays in the default pure-JS Thin mode (no Oracle Instant Client dependency), per plan.md §4.
+- **Driver naming clarification (carried from M2)**: plan.md's "node-oracledb" is the upstream project name; npm package is `oracledb`. Added `@types/oracledb@^6.5.2` devDependency (the `oracledb` package itself ships no bundled `.d.ts`).
+- **Typecheck**: `npx tsc -b` inside `packages/connector-oracle` → exit 0 (after adding `@types/oracledb`).
+- `introspectSchema` / `executeReadQuery` stubbed with `@MX:TODO` (resolved in M4/M5), mirroring M2's PostgresConnector pattern.
+- No real Oracle server available in this environment (same Docker-daemon-down constraint as M2). AC-002/AC-005/AC-006 verified against mocks; a live Oracle XE integration pass is a **Residual-risk** (see final report).
+- Cumulative suite after M3: `npx vitest run` → **5 test files, 22 tests, all passed**.
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 _<pending — updated after all milestones complete>_
