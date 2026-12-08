@@ -47,7 +47,7 @@ describe("OracleConnector.connect / disconnect (M3, REQ-003, Thin mode)", () => 
     expect(isConnectionSuccess(outcome)).toBe(true);
   });
 
-  it("connect() builds an easy-connect connectString from host/port/database", async () => {
+  it("connect() builds an easy-connect connectString from host/port/database with a bounded default timeout (M6, REQ-003)", async () => {
     mockGetConnection.mockResolvedValue({ close: mockClose, execute: mockExecute });
     const connector = new OracleConnector();
 
@@ -57,8 +57,19 @@ describe("OracleConnector.connect / disconnect (M3, REQ-003, Thin mode)", () => 
       expect.objectContaining({
         user: "testuser",
         password: "testpass",
-        connectString: "localhost:1521/ORCLPDB1"
+        connectString: "localhost:1521/ORCLPDB1?connect_timeout=5"
       })
+    );
+  });
+
+  it("connect() honors a custom connectTimeoutMs in the easy-connect connectString (M6, REQ-003)", async () => {
+    mockGetConnection.mockResolvedValue({ close: mockClose, execute: mockExecute });
+    const connector = new OracleConnector();
+
+    await connector.connect({ ...validConfig, connectTimeoutMs: 12000 });
+
+    expect(mockGetConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ connectString: "localhost:1521/ORCLPDB1?connect_timeout=12" })
     );
   });
 

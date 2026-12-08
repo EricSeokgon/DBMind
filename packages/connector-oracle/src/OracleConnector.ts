@@ -27,8 +27,16 @@ interface OracleDbConnection {
   execute(sql: string, ...rest: unknown[]): Promise<{ rows?: unknown[]; metaData?: { name: string }[] }>;
 }
 
+const DEFAULT_CONNECT_TIMEOUT_MS = 5000;
+
+/**
+ * Build an Oracle Easy Connect string, appending a `connect_timeout` (in
+ * whole seconds) so `connect()` honors REQ-003's bounded-timeout requirement
+ * — parity with {@link PostgresConnector}'s `connectionTimeoutMillis` (M6).
+ */
 function buildConnectString(config: ConnectionConfig): string {
-  return `${config.host}:${config.port}/${config.database}`;
+  const timeoutSeconds = Math.ceil((config.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS) / 1000);
+  return `${config.host}:${config.port}/${config.database}?connect_timeout=${timeoutSeconds}`;
 }
 
 // Oracle returns unquoted column aliases in UPPERCASE by default; these

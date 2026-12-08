@@ -81,6 +81,16 @@ Justification: SPEC-DB-001 is single-domain (TypeScript backend) coding-heavy im
 - All 4 `Connector` methods are now fully implemented in both adapters (no remaining `@MX:TODO` stubs for `introspectSchema`/`executeReadQuery`).
 - **Residual-risk (AC-007 defense-in-depth)**: plan.md §5 also names a driver-level read-only session/transaction option as a complementary layer to the application-level whitelist implemented here; that driver-level layer is NOT implemented in this SPEC (out of scope per spec.md §6 — write-safety flows are a separate future SPEC) and remains a documented hardening opportunity, not a gap in THIS SPEC's required scope.
 
+### M6 — 구조화된 연결 에러 상태 처리 보강 (AC-005, AC-006, REQ-007)
+
+- **Status**: DONE
+- **Note**: the core structured-error-on-failure behavior (auth_failed / unreachable / structured-not-exception) was already implemented and tested as an unavoidable part of M2/M3 (connect() cannot distinguish "wrong password" from "success" without the full `ConnectorErrorReason` classification existing). M6 closes the two genuine gaps that remained: (1) Oracle's `connect()` never honored `connectTimeoutMs` (parity gap vs PostgreSQL), and (2) no standalone unit tests existed for `mapPgError`/`mapOracleError` as pure functions (only indirectly via `connect()` scenarios).
+- **RED**: updated the existing "connectString" test to assert a `?connect_timeout=5` suffix (default) + added a new custom-timeout test (`connectTimeoutMs: 12000` → `?connect_timeout=12`) — both failed against the M3 implementation (`received connectString: "localhost:1521/ORCLPDB1"`, no suffix), confirming RED for the genuinely new behavior.
+- **GREEN**: `OracleConnector`'s `buildConnectString()` now appends `?connect_timeout=<ceil(connectTimeoutMs/1000)>` to the Easy Connect string (default 5000ms → 5s), giving Oracle the same bounded-timeout guarantee PostgreSQL already had via `connectionTimeoutMillis` (REQ-003/REQ-004 parity).
+- Added standalone `errorMapping.test.ts` in both packages testing `mapPgError`/`mapOracleError` directly as pure functions — covers auth_failed / unreachable / timeout / unknown classification plus the "never throws, even for a non-Error value" invariant. These pass immediately (the classification logic was already correct from M2/M3) and close a coverage gap rather than drive new production code — recorded transparently rather than claimed as a RED-GREEN cycle.
+- **Typecheck**: `npx tsc -b` → exit 0 in all 3 packages.
+- Cumulative suite after M6: `npx vitest run` → **10 test files, 110 tests, all passed**.
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 _<pending — updated after all milestones complete>_
