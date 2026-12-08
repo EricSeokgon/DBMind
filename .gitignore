@@ -105,6 +105,8 @@ ehthumbs.db
 *.log
 logs/*
 !logs/.gitkeep
+.moai/logs/*
+!.moai/logs/.gitkeep
 *.tmp
 *.temp
 *.bak
@@ -202,6 +204,8 @@ secret-*.*
 # ===========================================
 .moai/state/
 .moai/cache/
+.moai/harness/usage-log.jsonl
+.moai/lessons-inbox.jsonl
 
 # ===========================================
 # Plan Audit Reports (local artifacts)
