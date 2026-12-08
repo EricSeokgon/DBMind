@@ -37,6 +37,15 @@ Justification: SPEC-DB-001 is single-domain (TypeScript backend) coding-heavy im
 - Package naming: `@dbmind/core`, `@dbmind/connector-postgresql`, `@dbmind/connector-oracle` (per `product.md` project name "DBMind").
 - Driver naming clarification: plan.md refers to "node-oracledb" (the upstream project name); the actual npm package to install is **`oracledb`** (verified via `npm view oracledb` — official Oracle-maintained package, homepage `oracle.github.io/node-oracledb`). Pinned `oracledb@^6.6.0`, `pg@^8.13.1`, `@types/pg@^8.11.10`.
 
+### M2 — PostgreSQL adapter connect/disconnect (packages/connector-postgresql)
+
+- **Status**: DONE
+- **RED**: `npx vitest run packages/connector-postgresql/tests` before `PostgresConnector.ts` existed → `Failed to load url ../src/PostgresConnector.js ... Does the file exist?`, 0 tests collected.
+- **GREEN**: implemented `PostgresConnector` (connect/disconnect over `pg.Pool`, mocked in tests via `vi.mock("pg")`) + `errorMapping.ts` (`mapPgError`: SQLSTATE 28P01/28000 → `auth_failed`, ECONNREFUSED/ENOTFOUND/EHOSTUNREACH → `unreachable`, ETIMEDOUT/timeout-message → `timeout`, else → `unknown`). Re-ran → 6/6 tests passed (connect success, auth_failed, unreachable, no-unhandled-exception, disconnect-closes-pool, disconnect-no-op-when-unconnected).
+- **Typecheck**: `npx tsc -b` inside `packages/connector-postgresql` → exit 0.
+- `introspectSchema` / `executeReadQuery` stubbed with `@MX:TODO` (resolved in M4/M5) — required by the `Connector` interface contract but not yet behaviorally implemented; each stub currently returns a structured `not_connected` / `unknown` error rather than the real feature, so the interface compiles and `connect`/`disconnect` are fully testable in isolation.
+- No real PostgreSQL server available in this environment (Docker daemon not running — `docker ps` → `dial unix /var/run/docker.sock: connect: no such file or directory`). AC-001/AC-005/AC-006 verified against mocks; a live-server integration pass is a **Residual-risk**, not skipped silently (see final report).
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 _<pending — updated after all milestones complete>_
