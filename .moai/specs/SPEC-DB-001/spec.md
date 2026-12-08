@@ -2,7 +2,7 @@
 id: SPEC-DB-001
 title: "이종 엔진 커넥터 및 공통 스키마 추상화 코어 (Oracle + PostgreSQL)"
 version: "0.1.0"
-status: in-progress
+status: completed
 created: 2026-12-07
 updated: 2026-12-08
 author: ircp

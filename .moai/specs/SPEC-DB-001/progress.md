@@ -135,7 +135,18 @@ preserve_list_post_run_count: 0 (greenfield SPEC — no pre-existing PRESERVE-li
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-_<pending sync-phase>_
+sync_status: complete
+sync_complete_at: 2026-12-08
+sync_commit_sha: pending-backfill-SPEC-DB-001-sync
+changelog_entry_position: CHANGELOG.md `## [Unreleased]` → `### Added` → "SPEC-DB-001" entry (first and only entry; `grep -c 'SPEC-DB-001' CHANGELOG.md` → 1, pre-emission check confirmed no duplicate existed)
+readme_updated: README.md created (did not exist before this sync) — project renamed to DBMind per `.moai/project/product.md`, "지금까지 구현된 것" section documents the 3 packages
+mx_tags_validated: packages/core/src/connector/Connector.ts (`@MX:ANCHOR` on `Connector`) and packages/core/src/schema/ir.ts (`@MX:ANCHOR` on `SchemaIR`) were already added during M1 run-phase; verified both carry `@MX:REASON` + `@MX:SPEC` sub-lines per protocol. No additional `@MX:NOTE`/`@MX:WARN`/`@MX:TODO` tags were added — existing JSDoc on `OracleConnector.ts` (Thin-mode rationale) and `readOnlyGuard.ts` (whitelist rationale) already carries the business-rule context an `@MX:NOTE` would otherwise add; adding a redundant tag was judged to not add real value per the "do not over-annotate" guidance.
+frontmatter_status_transitions.spec_md: in-progress → completed (this sync commit)
+frontmatter_status_transitions.updated_field: 2026-12-08 (refreshed on all touched frontmatter)
+canary_compliance_check: not applicable (SPEC-DB-001 defines no forward-looking policy that its own sync tests)
+b12_self_test_a: `grep -c 'SPEC-DB-001' CHANGELOG.md` before emission → 0 (CHANGELOG.md did not exist) → emission proceeded, no duplicate risk
+b12_self_test_b: AC count in acceptance.md (`grep -oE 'AC-[0-9]+' acceptance.md | sort -u | wc -l` → 10, AC-001~AC-010) matches the CHANGELOG entry's AC range description (AC-001~AC-004, AC-007, AC-008, AC-010 fully verified; AC-005/AC-006 verified; AC-009 optional/non-blocking) — all 10 ACs accounted for
+b12_self_test_c: file paths claimed in CHANGELOG (`packages/core`, `packages/connector-postgresql`, `packages/connector-oracle`) verified via `ls packages/` — all 3 exist
 
 ## §H Execution Environment Note
 
