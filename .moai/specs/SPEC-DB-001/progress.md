@@ -91,6 +91,15 @@ Justification: SPEC-DB-001 is single-domain (TypeScript backend) coding-heavy im
 - **Typecheck**: `npx tsc -b` → exit 0 in all 3 packages.
 - Cumulative suite after M6: `npx vitest run` → **10 test files, 110 tests, all passed**.
 
+### M7 — CredentialStore 추상화 + 환경변수 기본 구현 (AC-008, REQ-008)
+
+- **Status**: DONE
+- **RED**: `packages/core/tests/EnvCredentialStore.test.ts` before `EnvCredentialStore.ts` existed → `Failed to load url ../src/credentials/EnvCredentialStore.js ... Does the file exist?`, 0 tests collected.
+- **GREEN**: `packages/core/src/credentials/CredentialStore.ts` (the pluggable `CredentialStore` interface, per plan.md §2.3's "두 방식을 모두 지원하되 기본값은 환경변수... `CredentialStore`라는 추상 인터페이스로 분리" decision — MVP ships exactly ONE implementation, the interface itself satisfies the "pluggable, replaceable later" requirement without requiring a second implementation now); `packages/core/src/credentials/EnvCredentialStore.ts` (reads `<PREFIX>_{HOST,PORT,USER,PASSWORD,DATABASE}` + optional `<PREFIX>_CONNECT_TIMEOUT_MS`, rejects with a named-missing-vars message when incomplete, rejects when PORT is non-numeric). 4 tests passing.
+- **AC-008 verification tooling**: `packages/core/tests/noPlaintextCredentials.test.ts` — a repo-hygiene scan (git-ls-files-driven), not a strict RED-GREEN behavioral unit (there is no "wrong" starting state to redden against — recorded transparently, same disclosure pattern as M6's errorMapping coverage tests): (1) confirms no real `.env` secrets file is tracked by git, (2) confirms no production source file (under each package's `src/`) contains a hardcoded real-looking secret literal (AWS key pattern / PEM private-key header / a literal string assigned to a password-shaped field, as opposed to a variable reference like `password: config.password`). Both checks pass against the current tree. 2 tests passing.
+- **Typecheck**: `npx tsc -b` → exit 0 in `packages/core`.
+- Cumulative suite after M7: `npx vitest run` → **12 test files, 116 tests, all passed**.
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 _<pending — updated after all milestones complete>_

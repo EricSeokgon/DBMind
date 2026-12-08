@@ -25,3 +25,6 @@ export type { ConnectorErrorReason, ConnectorError } from "./errors/ConnectorErr
 export { createConnectorError, isConnectorError } from "./errors/ConnectorError.js";
 
 export { isReadOnlyQuery, assertReadOnlyQuery, ReadOnlyViolationError } from "./safety/readOnlyGuard.js";
+
+export type { CredentialStore } from "./credentials/CredentialStore.js";
+export { EnvCredentialStore } from "./credentials/EnvCredentialStore.js";
