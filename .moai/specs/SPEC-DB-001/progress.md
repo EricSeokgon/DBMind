@@ -137,7 +137,7 @@ preserve_list_post_run_count: 0 (greenfield SPEC — no pre-existing PRESERVE-li
 
 sync_status: complete
 sync_complete_at: 2026-12-08
-sync_commit_sha: pending-backfill-SPEC-DB-001-sync
+sync_commit_sha: 2cb551fd2f3badc74adfa6706d0be59b63d5e86a
 changelog_entry_position: CHANGELOG.md `## [Unreleased]` → `### Added` → "SPEC-DB-001" entry (first and only entry; `grep -c 'SPEC-DB-001' CHANGELOG.md` → 1, pre-emission check confirmed no duplicate existed)
 readme_updated: README.md created (did not exist before this sync) — project renamed to DBMind per `.moai/project/product.md`, "지금까지 구현된 것" section documents the 3 packages
 mx_tags_validated: packages/core/src/connector/Connector.ts (`@MX:ANCHOR` on `Connector`) and packages/core/src/schema/ir.ts (`@MX:ANCHOR` on `SchemaIR`) were already added during M1 run-phase; verified both carry `@MX:REASON` + `@MX:SPEC` sub-lines per protocol. No additional `@MX:NOTE`/`@MX:WARN`/`@MX:TODO` tags were added — existing JSDoc on `OracleConnector.ts` (Thin-mode rationale) and `readOnlyGuard.ts` (whitelist rationale) already carries the business-rule context an `@MX:NOTE` would otherwise add; adding a redundant tag was judged to not add real value per the "do not over-annotate" guidance.
