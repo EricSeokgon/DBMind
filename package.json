@@ -2,6 +2,7 @@
   "name": "dbmind",
   "private": true,
   "version": "0.1.0",
+  "type": "module",
   "description": "DBMind — AI-native heterogeneous multi-engine database management tool (DB Navigator)",
   "workspaces": [
     "packages/*"
@@ -12,7 +13,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --build --force",
-    "lint": "eslint packages --ext .ts"
+    "lint": "eslint packages/*/src packages/*/tests tests"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
