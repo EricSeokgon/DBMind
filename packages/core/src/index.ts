@@ -1,0 +1,25 @@
+export type {
+  Connector,
+  ConnectionConfig,
+  ConnectionSuccess,
+  ConnectOutcome,
+  QueryResult,
+  ExecuteReadQueryOutcome,
+  IntrospectSchemaOutcome
+} from "./connector/Connector.js";
+export { isConnectionSuccess } from "./connector/Connector.js";
+
+export type {
+  NeutralColumnType,
+  ColumnIR,
+  PrimaryKeyIR,
+  ForeignKeyIR,
+  IndexIR,
+  TableIR,
+  EngineName,
+  SchemaIR
+} from "./schema/ir.js";
+export { createEmptySchemaIR } from "./schema/ir.js";
+
+export type { ConnectorErrorReason, ConnectorError } from "./errors/ConnectorError.js";
+export { createConnectorError, isConnectorError } from "./errors/ConnectorError.js";

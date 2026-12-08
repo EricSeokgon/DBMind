@@ -1,0 +1,21 @@
+{
+  "name": "@dbmind/connector-postgresql",
+  "version": "0.1.0",
+  "description": "DBMind PostgreSQL Connector adapter (node-postgres / pg)",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@dbmind/core": "0.1.0",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10"
+  }
+}

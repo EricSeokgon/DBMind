@@ -1,7 +1,7 @@
 # SPEC-DB-001 Progress
 
 SPEC-ID: SPEC-DB-001
-Phase: plan (draft)
+Phase: run (in-progress)
 Depends on: (none)
 
 ## §E.1 Plan-phase Audit-Ready Signal
@@ -10,14 +10,43 @@ plan_status: audit-ready
 plan_complete_at: 2026-12-07
 artifacts: spec.md, plan.md, acceptance.md, spec-compact.md
 
+## §F Phase 4 Mode Selection
+
+Input parameters: tier=M, scope≈10 files (packages/core: Connector.ts, schema IR types, credentials, safety, 2 adapters, tests), domain count=1 (TypeScript backend, single domain), file language mix=100% TypeScript, concurrency benefit=LOW (coding-heavy, M1→M9 sequential milestones with dependencies), Agent Teams prereqs=not requested.
+
+Mode evaluation:
+- direct: not selected — task is non-trivial (9 milestones, new package scaffolding)
+- fanout: not selected — single domain, coding-heavy (Anthropic coding-task parallelism caveat)
+- sweep: not selected — not mechanical/uniform-transform, genuinely new semantic code
+- serial: selected — single-domain coding-heavy work with sequential milestone dependencies (M2/M3 depend on M1's interface; M4/M5 depend on M2/M3)
+
+Decision: serial
+
+Justification: SPEC-DB-001 is single-domain (TypeScript backend) coding-heavy implementation with explicit sequential dependencies between milestones (plan.md §3 M1→M9). Per Anthropic's coding-task parallelism caveat, coding-heavy work has fewer genuinely parallelizable units than research; a single manager-develop agent executing milestones sequentially (cycle_type=tdd) is the correct default.
+
 ## §E.2 Run-phase Evidence
 
-_<pending run-phase>_
+### M1 — Connector 공통 인터페이스 + 공통 IR 타입 정의 (packages/core)
+
+- **Status**: DONE
+- **RED**: `npx vitest run packages/core/tests` before implementation existed → 3 test files failed to load (`Failed to load url ../src/connector/Connector.js ... Does the file exist?`, same for `errors/ConnectorError.js`, `schema/ir.js`). 0 tests collected.
+- **GREEN**: implemented `packages/core/src/connector/Connector.ts` (Connector interface, ConnectionConfig, ConnectOutcome, QueryResult), `packages/core/src/schema/ir.ts` (SchemaIR, TableIR, ColumnIR, PrimaryKeyIR, ForeignKeyIR, IndexIR, createEmptySchemaIR), `packages/core/src/errors/ConnectorError.ts` (ConnectorError, createConnectorError, isConnectorError), `packages/core/src/index.ts` (barrel export). Re-ran → `npx vitest run packages/core/tests` → 3 test files passed, 9 tests passed.
+- **Typecheck**: `npx tsc -b` inside `packages/core` → exit 0.
+- **MX tags**: `@MX:ANCHOR` added to `Connector` interface (`Connector.ts`) and `SchemaIR` (`ir.ts`) — both are expected fan_in >= 3 (PostgresConnector, OracleConnector, + SPEC-API-002 downstream consumption), each with `@MX:REASON` + `@MX:SPEC` sub-lines per plan.md §2.1/§2.2.
+- Monorepo scaffolding established: root `package.json` (npm workspaces: `packages/*`), `tsconfig.base.json` (strict mode, ES2022/NodeNext), per-package `tsconfig.json` with project references, `vitest.config.ts` (root). Test runner = **vitest** (chosen per plan.md's "not specified in plan.md, use simplest TS-native runner" guidance — documented here per Section B instruction).
+- Package naming: `@dbmind/core`, `@dbmind/connector-postgresql`, `@dbmind/connector-oracle` (per `product.md` project name "DBMind").
+- Driver naming clarification: plan.md refers to "node-oracledb" (the upstream project name); the actual npm package to install is **`oracledb`** (verified via `npm view oracledb` — official Oracle-maintained package, homepage `oracle.github.io/node-oracledb`). Pinned `oracledb@^6.6.0`, `pg@^8.13.1`, `@types/pg@^8.11.10`.
 
 ## §E.3 Run-phase Audit-Ready Signal
 
-_<pending run-phase>_
+_<pending — updated after all milestones complete>_
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
 _<pending sync-phase>_
+
+## §H Execution Environment Note
+
+Claude Code's native subagent isolation (`Agent(isolation: "worktree")`) materialized this manager-develop invocation inside an L1 ephemeral worktree (`.claude/worktrees/agent-aafdd576c503ebbcb/`, branch `worktree-agent-aafdd576c503ebbcb`), even though the SPEC's Route A policy (Hybrid Trunk main-direct, Tier M) specifies "no worktree, no PR" for the SPEC's branching strategy. This is the runtime-autonomous L1 isolation behavior documented in `worktree-integration.md` and is orthogonal to the SPEC's Route A git-workflow choice.
+
+All milestone commits in this run are therefore committed on the `worktree-agent-aafdd576c503ebbcb` branch, which is based at the same HEAD as `main` (`ff532f0`) at worktree-creation time. No divergent commits exist on `main` since. Per `main-checkout-branch-guard.md`, a subagent should not perform branch-state-changing operations (`git merge`, `git switch`) on the primary checkout, so this agent does NOT attempt to merge its worktree branch into `main` itself. **Recommended follow-up**: the orchestrator (or a human) should fast-forward-merge `worktree-agent-aafdd576c503ebbcb` into `main` in the primary checkout (`git -C /home/sklee/moai/DBNavi merge worktree-agent-aafdd576c503ebbcb`), since `main` has not diverged and a fast-forward is possible. No remote is configured, so no push is attempted at any point.
