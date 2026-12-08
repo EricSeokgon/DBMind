@@ -112,3 +112,59 @@ describe("OracleConnector.connect / disconnect (M3, REQ-003, Thin mode)", () => 
     expect(mockClose).not.toHaveBeenCalled();
   });
 });
+
+describe("OracleConnector.introspectSchema (M4, REQ-002, REQ-005)", () => {
+  beforeEach(() => {
+    mockGetConnection.mockReset();
+    mockClose.mockReset();
+    mockExecute.mockReset();
+  });
+
+  it("returns a structured not_connected error when called before connect()", async () => {
+    const connector = new OracleConnector();
+    const outcome = await connector.introspectSchema();
+    expect(isConnectorError(outcome)).toBe(true);
+    if (isConnectorError(outcome)) {
+      expect(outcome.reason).toBe("not_connected");
+    }
+  });
+
+  it("issues 4 metadata queries and maps them into an engine-neutral SchemaIR", async () => {
+    mockGetConnection.mockResolvedValue({ close: mockClose, execute: mockExecute });
+    mockExecute
+      .mockResolvedValueOnce({
+        rows: [
+          { OWNER: "APP", TABLE_NAME: "USERS", COLUMN_NAME: "ID", DATA_TYPE: "NUMBER", DATA_SCALE: 0, NULLABLE: "N", DATA_DEFAULT: null }
+        ]
+      })
+      .mockResolvedValueOnce({
+        rows: [{ OWNER: "APP", TABLE_NAME: "USERS", CONSTRAINT_NAME: "USERS_PK", COLUMN_NAME: "ID", POSITION: 1 }]
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const connector = new OracleConnector();
+    await connector.connect(validConfig);
+    const outcome = await connector.introspectSchema();
+
+    expect(mockExecute).toHaveBeenCalledTimes(4);
+    expect(isConnectorError(outcome)).toBe(false);
+    if (!isConnectorError(outcome)) {
+      expect(outcome.engine).toBe("oracle");
+      expect(outcome.tables).toHaveLength(1);
+      expect(outcome.tables[0]?.name).toBe("USERS");
+      expect(outcome.tables[0]?.primaryKey).toEqual({ name: "USERS_PK", columns: ["ID"] });
+    }
+  });
+
+  it("surfaces a structured error (not an unhandled exception) when a metadata query fails", async () => {
+    mockGetConnection.mockResolvedValue({ close: mockClose, execute: mockExecute });
+    mockExecute.mockRejectedValue(new Error("ORA-00942: table or view does not exist"));
+
+    const connector = new OracleConnector();
+    await connector.connect(validConfig);
+    const outcome = await connector.introspectSchema();
+
+    expect(isConnectorError(outcome)).toBe(true);
+  });
+});

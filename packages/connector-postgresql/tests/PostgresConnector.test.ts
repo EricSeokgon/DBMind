@@ -100,3 +100,67 @@ describe("PostgresConnector.connect / disconnect (M2, REQ-004)", () => {
     expect(mockEnd).not.toHaveBeenCalled();
   });
 });
+
+describe("PostgresConnector.introspectSchema (M4, REQ-002, REQ-005)", () => {
+  beforeEach(() => {
+    mockConnect.mockReset();
+    mockEnd.mockReset();
+    mockRelease.mockReset();
+    mockQuery.mockReset();
+  });
+
+  it("returns a structured not_connected error when called before connect()", async () => {
+    const connector = new PostgresConnector();
+    const outcome = await connector.introspectSchema();
+    expect(isConnectorError(outcome)).toBe(true);
+    if (isConnectorError(outcome)) {
+      expect(outcome.reason).toBe("not_connected");
+    }
+  });
+
+  it("issues 4 metadata queries and maps them into an engine-neutral SchemaIR", async () => {
+    mockConnect.mockResolvedValue({ release: mockRelease, query: mockQuery });
+    mockQuery
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            table_schema: "public",
+            table_name: "users",
+            column_name: "id",
+            udt_name: "int4",
+            is_nullable: "NO",
+            column_default: null
+          }
+        ]
+      })
+      .mockResolvedValueOnce({
+        rows: [{ table_schema: "public", table_name: "users", constraint_name: "users_pkey", column_name: "id", ordinal_position: 1 }]
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const connector = new PostgresConnector();
+    await connector.connect(validConfig);
+    const outcome = await connector.introspectSchema();
+
+    expect(mockQuery).toHaveBeenCalledTimes(4);
+    expect(isConnectorError(outcome)).toBe(false);
+    if (!isConnectorError(outcome)) {
+      expect(outcome.engine).toBe("postgresql");
+      expect(outcome.tables).toHaveLength(1);
+      expect(outcome.tables[0]?.name).toBe("users");
+      expect(outcome.tables[0]?.primaryKey).toEqual({ name: "users_pkey", columns: ["id"] });
+    }
+  });
+
+  it("surfaces a structured error (not an unhandled exception) when a metadata query fails", async () => {
+    mockConnect.mockResolvedValue({ release: mockRelease, query: mockQuery });
+    mockQuery.mockRejectedValue(new Error("relation does not exist"));
+
+    const connector = new PostgresConnector();
+    await connector.connect(validConfig);
+    const outcome = await connector.introspectSchema();
+
+    expect(isConnectorError(outcome)).toBe(true);
+  });
+});

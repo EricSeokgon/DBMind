@@ -58,6 +58,18 @@ Justification: SPEC-DB-001 is single-domain (TypeScript backend) coding-heavy im
 - No real Oracle server available in this environment (same Docker-daemon-down constraint as M2). AC-002/AC-005/AC-006 verified against mocks; a live Oracle XE integration pass is a **Residual-risk** (see final report).
 - Cumulative suite after M3: `npx vitest run` → **5 test files, 22 tests, all passed**.
 
+### M4 — introspectSchema (both engines → common IR) (AC-003, REQ-002, REQ-005)
+
+- **Status**: DONE
+- **RED**: wrote `schemaMapping.test.ts` for each package (mapping-function tests) before `schemaMapping.ts` existed → module-load failure, 0 tests; then wrote `introspectSchema` wiring tests in each `*Connector.test.ts` before the real method was implemented (stub still active) → the new "issues 4 metadata queries" assertion failed (`expected "spy" to be called 4 times, but got 0 times`), confirming RED against the stub.
+- **GREEN — PostgreSQL**: `packages/connector-postgresql/src/schemaMapping.ts` (`mapPgNativeType`, `buildPostgresSchemaIR` — groups 4 `information_schema`/`pg_catalog` row sets by `(table_schema, table_name)`); `PostgresConnector.introspectSchema()` now issues 4 `pool.query()` calls (columns / primary keys / foreign keys / indexes) and maps the result via `buildPostgresSchemaIR`. 24 + 9 = 33 tests passing in the package.
+- **GREEN — Oracle**: `packages/connector-oracle/src/schemaMapping.ts` (`mapOracleNativeType` — NUMBER disambiguated by `DATA_SCALE` (0→integer, else→float); Oracle `DATE` mapped to `timestamp` since it carries a time component, a documented deliberate decision — `buildOracleSchemaIR` groups 4 `ALL_*` data-dictionary row sets by `(owner, table_name)`); `OracleConnector.introspectSchema()` issues 4 `connection.execute()` calls against `ALL_TAB_COLUMNS` / `ALL_CONSTRAINTS`+`ALL_CONS_COLUMNS` (PK, FK via self-join on `r_constraint_name`) / `ALL_IND_COLUMNS`+`ALL_INDEXES`, with an uppercase-raw-row → lowercase-IR-row transform layer (`toColumnRow`/`toPrimaryKeyRow`/`toForeignKeyRow`/`toIndexRow`) reflecting Oracle's default uppercase unquoted-identifier return shape. 21 + 10 = 31 tests passing in the package.
+- **Lossless dual representation** (plan.md §2.1): every `ColumnIR` carries both `neutralType` (engine-neutral classification) AND `nativeType` (raw native type string) — verified by assertions in both `schemaMapping.test.ts` suites (e.g. `nativeType: "int4"` alongside `neutralType: "integer"`).
+- **Engine-neutral shape invariant**: a table with no PK/FK/index rows gets `primaryKey: null`, `foreignKeys: []`, `indexes: []` (never `undefined`) — asserted explicitly in both packages' `schemaMapping.test.ts`.
+- **Typecheck**: `npx tsc -b` → exit 0 in `packages/core`, `packages/connector-postgresql`, `packages/connector-oracle`.
+- Cumulative suite after M4: `npx vitest run` → **7 test files, 73 tests, all passed**.
+- Residual-risk carried forward from M2/M3 (no live DB in this environment): the 4-query SQL text itself (`information_schema`/`pg_catalog` for PG, `ALL_*` data-dictionary views for Oracle) has NOT been executed against a real server — only the row→IR mapping logic and the call-count/wiring are verified. A live-database integration pass remains a gap (see final report).
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 _<pending — updated after all milestones complete>_

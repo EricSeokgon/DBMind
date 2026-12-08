@@ -17,16 +17,104 @@ import type {
 } from "@dbmind/core";
 import { createConnectorError } from "@dbmind/core";
 import { mapOracleError } from "./errorMapping.js";
+import { buildOracleSchemaIR } from "./schemaMapping.js";
+import type { OracleColumnRow, OracleForeignKeyRow, OracleIndexRow, OraclePrimaryKeyRow } from "./schemaMapping.js";
 
 /** A connection object shaped like `oracledb.Connection`, kept minimal and
  * engine-local — this type never crosses the public {@link Connector} surface. */
 interface OracleDbConnection {
   close(): Promise<void>;
-  execute(sql: string, ...rest: unknown[]): Promise<unknown>;
+  execute(sql: string, ...rest: unknown[]): Promise<{ rows?: unknown[] }>;
 }
 
 function buildConnectString(config: ConnectionConfig): string {
   return `${config.host}:${config.port}/${config.database}`;
+}
+
+// Oracle returns unquoted column aliases in UPPERCASE by default; these
+// queries rely on that default rather than quoting aliases, so the raw rows
+// are transformed (uppercase keys -> lowercase OracleColumnRow etc. shape)
+// before being handed to buildOracleSchemaIR.
+
+const COLUMNS_QUERY = `
+  SELECT owner, table_name, column_name, data_type, data_scale, nullable, data_default
+  FROM all_tab_columns
+  WHERE owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')
+  ORDER BY table_name, column_id
+`;
+
+const PRIMARY_KEYS_QUERY = `
+  SELECT acc.owner, acc.table_name, ac.constraint_name, acc.column_name, acc.position
+  FROM all_constraints ac
+  JOIN all_cons_columns acc
+    ON ac.constraint_name = acc.constraint_name AND ac.owner = acc.owner
+  WHERE ac.constraint_type = 'P'
+    AND ac.owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')
+`;
+
+const FOREIGN_KEYS_QUERY = `
+  SELECT acc.owner, acc.table_name, ac.constraint_name, acc.column_name,
+         r_acc.table_name AS referenced_table, r_acc.column_name AS referenced_column
+  FROM all_constraints ac
+  JOIN all_cons_columns acc
+    ON ac.constraint_name = acc.constraint_name AND ac.owner = acc.owner
+  JOIN all_cons_columns r_acc
+    ON ac.r_constraint_name = r_acc.constraint_name AND ac.owner = r_acc.owner
+  WHERE ac.constraint_type = 'R'
+    AND ac.owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')
+`;
+
+const INDEXES_QUERY = `
+  SELECT ic.table_owner AS owner, ic.table_name, ic.index_name, ic.column_name,
+         DECODE(i.uniqueness, 'UNIQUE', 1, 0) AS is_unique
+  FROM all_ind_columns ic
+  JOIN all_indexes i
+    ON ic.index_name = i.index_name AND ic.table_owner = i.owner
+  WHERE ic.table_owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')
+  ORDER BY ic.table_name, ic.index_name, ic.column_position
+`;
+
+function toColumnRow(raw: Record<string, unknown>): OracleColumnRow {
+  return {
+    owner: String(raw.OWNER),
+    table_name: String(raw.TABLE_NAME),
+    column_name: String(raw.COLUMN_NAME),
+    data_type: String(raw.DATA_TYPE),
+    data_scale: (raw.DATA_SCALE as number | null | undefined) ?? null,
+    nullable: (raw.NULLABLE as "Y" | "N") ?? "Y",
+    data_default: (raw.DATA_DEFAULT as string | null | undefined) ?? null
+  };
+}
+
+function toPrimaryKeyRow(raw: Record<string, unknown>): OraclePrimaryKeyRow {
+  return {
+    owner: String(raw.OWNER),
+    table_name: String(raw.TABLE_NAME),
+    constraint_name: String(raw.CONSTRAINT_NAME),
+    column_name: String(raw.COLUMN_NAME),
+    position: Number(raw.POSITION)
+  };
+}
+
+function toForeignKeyRow(raw: Record<string, unknown>): OracleForeignKeyRow {
+  return {
+    owner: String(raw.OWNER),
+    table_name: String(raw.TABLE_NAME),
+    constraint_name: String(raw.CONSTRAINT_NAME),
+    column_name: String(raw.COLUMN_NAME),
+    referenced_table: String(raw.REFERENCED_TABLE),
+    referenced_column: String(raw.REFERENCED_COLUMN)
+  };
+}
+
+function toIndexRow(raw: Record<string, unknown>): OracleIndexRow {
+  return {
+    owner: String(raw.OWNER),
+    table_name: String(raw.TABLE_NAME),
+    index_name: String(raw.INDEX_NAME),
+    column_name: String(raw.COLUMN_NAME),
+    is_unique: Boolean(raw.IS_UNIQUE)
+  };
 }
 
 export class OracleConnector implements Connector {
@@ -53,12 +141,24 @@ export class OracleConnector implements Connector {
     }
   }
 
-  // @MX:TODO: [AUTO] M4에서 introspectSchema 구현 (ALL_TABLES/ALL_TAB_COLUMNS 등 조회 → 공통 IR 매핑)
   async introspectSchema(): Promise<IntrospectSchemaOutcome> {
     if (!this.connection) {
       return createConnectorError("not_connected", "introspectSchema() called before connect()");
     }
-    return createConnectorError("unknown", "introspectSchema() not yet implemented (M4)");
+    try {
+      const columnsRes = await this.connection.execute(COLUMNS_QUERY);
+      const pkRes = await this.connection.execute(PRIMARY_KEYS_QUERY);
+      const fkRes = await this.connection.execute(FOREIGN_KEYS_QUERY);
+      const idxRes = await this.connection.execute(INDEXES_QUERY);
+      return buildOracleSchemaIR(
+        (columnsRes.rows ?? []).map((r) => toColumnRow(r as Record<string, unknown>)),
+        (pkRes.rows ?? []).map((r) => toPrimaryKeyRow(r as Record<string, unknown>)),
+        (fkRes.rows ?? []).map((r) => toForeignKeyRow(r as Record<string, unknown>)),
+        (idxRes.rows ?? []).map((r) => toIndexRow(r as Record<string, unknown>))
+      );
+    } catch (err) {
+      return mapOracleError(err);
+    }
   }
 
   // @MX:TODO: [AUTO] M5에서 executeReadQuery 구현 (read-only 경계 검증 + 쿼리 실행)
