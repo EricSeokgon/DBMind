@@ -121,7 +121,7 @@ Justification: SPEC-DB-001 is single-domain (TypeScript backend) coding-heavy im
 ## §E.3 Run-phase Audit-Ready Signal
 
 run_status: complete
-run_commit_shas: f99fb5e (M1), 6b19eeb (M2), b533b02 (M3), cc2e08f (M4), dd4883d (M5), b12d478 (M6), 29a1f07 (M7), e3a996f (M8), <pending — M9 commit, backfilled below>
+run_commit_shas: f99fb5e (M1), 6b19eeb (M2), b533b02 (M3), cc2e08f (M4), dd4883d (M5), b12d478 (M6), 29a1f07 (M7), e3a996f (M8), ab279cd (M9)
 ac_pass_count: 9 (AC-001 through AC-004, AC-007, AC-008, AC-010 fully verified against mocks; AC-005, AC-006 verified against mocks for both engines)
 ac_fail_count: 0
 ac_pass_with_debt_count: 1 (AC-009 — Optional/non-blocking per its own acceptance text; PostgreSQL side DONE via pg.Pool, Oracle side explicitly deferred — see M8)
