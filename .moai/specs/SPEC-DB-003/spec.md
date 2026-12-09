@@ -2,7 +2,7 @@
 id: SPEC-DB-003
 title: "이종 엔진 교차 질의(cross-engine) 분해 결과 병합 및 조인 — Oracle + PostgreSQL"
 version: "0.1.0"
-status: draft
+status: in-progress
 created: 2026-12-09
 updated: 2026-12-09
 author: ircp
