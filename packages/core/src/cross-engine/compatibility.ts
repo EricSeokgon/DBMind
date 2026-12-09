@@ -87,6 +87,10 @@ export interface JoinKeyCompatibility {
 
 export type JoinKeyCompatibilityOutcome = JoinKeyCompatibility | CrossEngineError;
 
+// @MX:NOTE: [AUTO] product.md §3.1 핵심 차별 기능(이종 멀티 엔진 통합 질의)의
+// 안전장치 — 이 게이트를 통과하지 못하면 어떤 하위 질의도 실행되지 않는다
+// (REQ-010: 명시적 coercion 없이는 family 불일치/opaque 타입을 실행 전에 거부).
+// @MX:SPEC: SPEC-DB-003 REQ-009, REQ-010, REQ-012
 /**
  * Checks join-key type-family compatibility across two connectors
  * (REQ-009, REQ-010). When `coerce` is supplied, bypasses the

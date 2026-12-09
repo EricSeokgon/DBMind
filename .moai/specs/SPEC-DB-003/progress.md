@@ -72,4 +72,14 @@ new_warnings_or_lints_introduced: 0
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-_<pending sync-phase>_
+sync_status: audit-ready
+sync_complete_at: 2026-12-09
+sync_commit_sha: pending-backfill-SPEC-DB-003-sync
+status_transition: in-progress -> completed
+artifacts_updated:
+- CHANGELOG.md (Unreleased — SPEC-DB-003 entry, core-only / MCP-노출 보류 명시)
+- README.md (이종 엔진 교차 질의 — Cross-Engine Query 섹션 추가)
+- packages/core/src/cross-engine/compatibility.ts (@MX:NOTE 추가 — join-key 호환성 게이트)
+- .moai/specs/SPEC-DB-003/spec.md (frontmatter status: in-progress -> completed)
+- .moai/specs/SPEC-DB-003/progress.md (§E.4 작성)
+notes: MX 검증 결과 executeCrossEngineQuery(ANCHOR)/types.ts(ANCHOR)는 기존 태그로 충분; compatibility.ts의 checkJoinKeyCompatibility는 fan_in=1(단일 호출자)이라 ANCHOR 기준(>=3) 미달 — NOTE로 추가함.

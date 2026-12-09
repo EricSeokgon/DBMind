@@ -20,3 +20,10 @@ All notable changes to this project are documented in this file.
   - 인수 기준 AC-001 ~ AC-006, AC-008 전체 PASS; AC-007(리소스 구독 알림, stretch)은 명시적으로 DEFERRED(MVP 필수 아님).
   - 테스트 23개 전부 PASS(모노레포 전체 146개), 빌드/린트 클린, 실제 stdio MCP 클라이언트(`@modelcontextprotocol/sdk`의 `Client`+`StdioClientTransport`) 통합 체크 통과.
   - Residual-risk: 실 PostgreSQL/Oracle 엔진에 연결된 상태의 happy-path는 이번 샌드박스에 실 DB 인스턴스가 없어 모킹 기반 유닛 테스트로만 검증됨; 실제 Claude Desktop/Cursor/VS Code MCP 호스트와의 통합 세션은 미실행 — 실 DB 자격증명을 가진 운영자의 추가 검증 권장.
+
+- **SPEC-DB-003**: 이종 엔진 교차 질의(cross-engine) 분해 결과 병합 및 조인 — Oracle + PostgreSQL. `product.md` §3.1("이종 멀티 엔진 자연어 통합 질의")의 기초 레이어를 **코어 라이브러리 수준에서** 완성한다. 이미 분해된 두 개의 엔진별 네이티브 SQL 하위 질의와 join 사양을 입력으로 받아, 각 커넥터를 통해 동시 실행하고 애플리케이션 레벨에서 병합한다.
+  - `@dbmind/core` (`packages/core/src/cross-engine`): `executeCrossEngineQuery(subqueries, join)` 공개 함수 — inner/left 병합, partial failure 명시적 보고(한쪽 실패 시 성공한 쪽 결과만 조용히 반환하지 않음), join-key neutral-type family 호환성 사전 검증(`checkJoinKeyCompatibility`, family 불일치/opaque 타입은 명시적 coercion 없이 실행 전 거부), family별 값 정규화(드라이버 표현 차이 흡수), 선택적 coercion directive를 통한 우회, 선택적 per-engine 진단(row count).
+  - 자연어→하위 질의 분해, SQL 레벨 교차 엔진 조인, N>2 엔진 동시 조인, 쓰기 작업은 범위 밖으로 유지(`SPEC-DB-001`/`SPEC-API-002`의 기존 결정과 동일).
+  - **이 기능은 아직 MCP 도구로 외부에 노출되지 않았다** — `packages/mcp-server`에 대한 수정은 없으며(core-only 범위), AI 클라이언트가 이 기능을 직접 호출할 수 있는 경로는 현재 존재하지 않는다. MCP 노출은 명시적으로 후속 과제로 남겨둔다(`spec.md` §6).
+  - 인수 기준 AC-001 ~ AC-011 전체 PASS(AC-008 진단 기능은 보조 기능, 미충족 시 블로커 아님 — 이번 구현에서는 충족됨).
+  - 테스트 커버리지 95.67%(threshold 85% 초과), 모노레포 전체 189개 테스트 전부 PASS, TypeScript strict 빌드/ESLint 경고·에러 0건.
