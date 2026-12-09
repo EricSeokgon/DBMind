@@ -74,7 +74,7 @@ new_warnings_or_lints_introduced: 0
 
 sync_status: audit-ready
 sync_complete_at: 2026-12-09
-sync_commit_sha: pending-backfill-SPEC-DB-003-sync
+sync_commit_sha: 4c8f59b
 status_transition: in-progress -> completed
 artifacts_updated:
 - CHANGELOG.md (Unreleased — SPEC-DB-003 entry, core-only / MCP-노출 보류 명시)
