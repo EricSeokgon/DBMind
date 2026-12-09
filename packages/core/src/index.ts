@@ -28,3 +28,32 @@ export { isReadOnlyQuery, assertReadOnlyQuery, ReadOnlyViolationError } from "./
 
 export type { CredentialStore } from "./credentials/CredentialStore.js";
 export { EnvCredentialStore } from "./credentials/EnvCredentialStore.js";
+
+export type {
+  CrossEngineSubquery,
+  JoinKeySource,
+  JoinKeySpec,
+  CoercionDirective,
+  JoinSpec,
+  CrossEngineDiagnostics,
+  CrossEngineQueryResult,
+  CrossEngineErrorReason,
+  CrossEngineError,
+  CrossEngineOutcome,
+  NeutralTypeFamily,
+  JoinKeyTypeResolution,
+  JoinKeyCompatibility,
+  JoinKeyCompatibilityOutcome,
+  NormalizedJoinKeyValue
+} from "./cross-engine/index.js";
+export {
+  createCrossEngineError,
+  isCrossEngineError,
+  familyOf,
+  resolveJoinKeyType,
+  checkJoinKeyCompatibility,
+  normalizeByFamily,
+  normalizeByCoercion,
+  normalizeJoinKeyValue,
+  executeCrossEngineQuery
+} from "./cross-engine/index.js";
