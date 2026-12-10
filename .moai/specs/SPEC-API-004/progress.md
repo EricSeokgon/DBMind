@@ -52,4 +52,14 @@ full_suite_regression: 189 → 202 tests passing (24 files), 0 failures
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-_<pending sync-phase>_
+sync_status: audit-ready
+sync_complete_at: 2026-12-10
+sync_commit_sha: pending-backfill-SPEC-API-004
+changelog_entry_position: CHANGELOG.md [Unreleased] § Added, appended after the SPEC-DB-003 entry
+readme_updated: true (구현된 기능 § MCP 서버 — 4번째 도구 `execute_cross_engine_query` 추가, § 이종 엔진 교차 질의 섹션을 SPEC-DB-003 + SPEC-API-004 공동 소유로 갱신)
+mx_tags_validated: true (`@MX:ANCHOR` + `@MX:REASON` + `@MX:SPEC` already present on `buildExecuteCrossEngineQueryResult` from run-phase M4; validated during sync, no additions needed)
+frontmatter_status_transitions:
+  spec.md: in-progress → completed
+b12_self_test_a: "grep -c 'SPEC-API-004' CHANGELOG.md" → 0 (pre-emission; no duplicate)
+b12_self_test_b: "grep -oE 'AC-([A-Z0-9]+-)*[0-9]+' acceptance.md | sort -u | wc -l" → 12 distinct tokens (AC-001~AC-012; AC-009b is a 13th criterion not captured by this regex shape — total AC count referenced in CHANGELOG is 13, matching progress.md §E.3 ac_pass_count)
+b12_self_test_c: file paths cited in CHANGELOG verified via `ls` against packages/mcp-server/src/{tools/execute-cross-engine-query.ts,schemas/connections.ts,server.ts}

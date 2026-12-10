@@ -18,17 +18,18 @@ MVP의 첫 단계로, 이종 엔진(Oracle + PostgreSQL)에 대한 공통 커넥
 
 Core Connector Layer를 MCP(Model Context Protocol) 서버로 외부에 노출하여, Claude Desktop 등 AI 클라이언트가 DBMind 기능을 바로 사용할 수 있습니다 — DBMind의 첫 번째 시연 가능한 외부 표면입니다.
 
-- **`packages/mcp-server`** (`@dbmind/mcp-server`) — `@modelcontextprotocol/sdk` 기반 MCP 도구 3개:
+- **`packages/mcp-server`** (`@dbmind/mcp-server`) — `@modelcontextprotocol/sdk` 기반 MCP 도구 4개:
   - `list_connections` — 등록된 연결 목록 조회 (자격증명 미노출)
   - `introspect_schema(connectionId)` — 공통 IR 스키마 조회
   - `execute_read_query(connectionId, sql)` — 읽기 전용 SQL 실행 (DDL/DML 거부)
+  - `execute_cross_engine_query(subqueries, join)` — 정확히 2개의 `connectionId` 기반 하위 질의와 join 사양을 받아, 이종 엔진 교차 질의 병합 결과를 한 번의 도구 호출로 반환 (`SPEC-API-004`)
 
-### 이종 엔진 교차 질의 — Cross-Engine Query (`SPEC-DB-003`)
+### 이종 엔진 교차 질의 — Cross-Engine Query (`SPEC-DB-003`, `SPEC-API-004`)
 
-이미 분해된 Oracle/PostgreSQL 각각의 네이티브 SQL 하위 질의와 join 사양을 입력으로 받아, 두 엔진을 동시에 조회하고 애플리케이션 레벨에서 병합(inner/left)하는 **코어 라이브러리 기능**이 구현되어 있습니다.
+이미 분해된 Oracle/PostgreSQL 각각의 네이티브 SQL 하위 질의와 join 사양을 입력으로 받아, 두 엔진을 동시에 조회하고 애플리케이션 레벨에서 병합(inner/left)하는 기능이 **코어 라이브러리**와 **MCP 도구** 양쪽에서 구현되어 있습니다.
 
-- **`packages/core/src/cross-engine`** — `executeCrossEngineQuery(subqueries, join)`: 두 하위 질의 동시 실행, join-key 타입 호환성 사전 검증(불일치 시 실행 전 거부), 드라이버별 값 표현 차이 정규화, partial failure 명시적 보고.
-- 현재는 **core-only**입니다 — 이 기능은 아직 MCP 도구로 외부에 노출되지 않았으며(`packages/mcp-server` 변경 없음), 자연어→하위 질의 분해는 여전히 AI 클라이언트에 위임됩니다. MCP 노출은 후속 과제로 남아 있습니다.
+- **`packages/core/src/cross-engine`** — `executeCrossEngineQuery(subqueries, join)`: 두 하위 질의 동시 실행, join-key 타입 호환성 사전 검증(불일치 시 실행 전 거부), 드라이버별 값 표현 차이 정규화, partial failure 명시적 보고 (`SPEC-DB-003`).
+- **`execute_cross_engine_query` MCP 도구** — 위 코어 함수를 그대로 위임하는 입력/출력 변환 레이어로, AI 클라이언트가 MCP를 통해 직접 호출할 수 있습니다(`SPEC-API-004`). 자연어→하위 질의 분해는 여전히 AI 클라이언트에 위임됩니다.
 
 이 코어 레이어와 MCP 서버는 향후 GUI가 공유할 단일 기반이 됩니다. 쓰기 작업(DDL/DML), 자연어→SQL 변환은 이 단계의 범위가 아니며, 추후 별도 SPEC에서 다룹니다.
 
