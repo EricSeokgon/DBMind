@@ -54,7 +54,7 @@ full_suite_regression: 189 → 202 tests passing (24 files), 0 failures
 
 sync_status: audit-ready
 sync_complete_at: 2026-12-10
-sync_commit_sha: pending-backfill-SPEC-API-004
+sync_commit_sha: 5fb0779
 changelog_entry_position: CHANGELOG.md [Unreleased] § Added, appended after the SPEC-DB-003 entry
 readme_updated: true (구현된 기능 § MCP 서버 — 4번째 도구 `execute_cross_engine_query` 추가, § 이종 엔진 교차 질의 섹션을 SPEC-DB-003 + SPEC-API-004 공동 소유로 갱신)
 mx_tags_validated: true (`@MX:ANCHOR` + `@MX:REASON` + `@MX:SPEC` already present on `buildExecuteCrossEngineQueryResult` from run-phase M4; validated during sync, no additions needed)
