@@ -2,7 +2,7 @@
 id: SPEC-API-004
 title: "MCP 서버 — 이종 엔진 통합 질의 도구 노출"
 version: "0.1.0"
-status: draft
+status: in-progress
 created: 2026-12-10
 updated: 2026-12-10
 author: ircp

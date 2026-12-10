@@ -19,7 +19,7 @@ describe("createServer (M1, AC-008)", () => {
     client = undefined;
   });
 
-  it("registers exactly 3 tools, each with a schema-validated input/output contract", async () => {
+  it("registers exactly 4 tools, each with a schema-validated input/output contract (SPEC-API-004 M3)", async () => {
     const server = createServer(makeEmptyRegistry());
     const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair();
     client = new Client({ name: "test-client", version: "0.1.0" });
@@ -29,7 +29,12 @@ describe("createServer (M1, AC-008)", () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
 
-    expect(names).toEqual(["execute_read_query", "introspect_schema", "list_connections"]);
+    expect(names).toEqual([
+      "execute_cross_engine_query",
+      "execute_read_query",
+      "introspect_schema",
+      "list_connections"
+    ]);
     for (const tool of tools) {
       expect(tool.inputSchema).toBeDefined();
     }
