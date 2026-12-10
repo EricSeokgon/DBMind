@@ -1,5 +1,10 @@
 # DBMind
 
+[![version](https://img.shields.io/github/package-json/v/EricSeokgon/DBMind?label=version&color=blue)](https://github.com/EricSeokgon/DBMind/blob/main/package.json)
+[![CI](https://github.com/EricSeokgon/DBMind/actions/workflows/ci.yml/badge.svg)](https://github.com/EricSeokgon/DBMind/actions/workflows/ci.yml)
+[![stars](https://img.shields.io/github/stars/EricSeokgon/DBMind?style=flat)](https://github.com/EricSeokgon/DBMind/stargazers)
+[![license](https://img.shields.io/github/license/EricSeokgon/DBMind?color=green)](https://github.com/EricSeokgon/DBMind/blob/main/LICENSE)
+
 **DBMind**("DB Navigator")는 오픈소스 AI 네이티브 데이터베이스 관리 도구입니다. 여러 종류의 DB 엔진을 동시에 연결하여, 하나의 자연어 질의로 엔진 경계를 가로질러(cross-engine) 데이터를 탐색하는 것을 목표로 합니다. 사용성 모델은 DBeaver류의 범용 DB 관리 GUI에 AI 기능을 결합한 형태를 지향합니다.
 
 > 상태: 초기 개발 단계(early-stage). 아직 GUI와 자연어 질의 처리는 구현되지 않았습니다.
