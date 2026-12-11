@@ -35,11 +35,41 @@ export interface QueryResult {
 export type ExecuteReadQueryOutcome = QueryResult | ConnectorError;
 export type IntrospectSchemaOutcome = SchemaIR | ConnectorError;
 
+/**
+ * SPEC-DB-005 — an immutable write proposal produced by `proposeWrite`
+ * (packages/core/src/safety/writeProposalGate.ts). Captures the exact
+ * candidate SQL text, a unique id, a content-bound HMAC approval token, and
+ * a bounded expiry. `executeApprovedWrite` executes ONLY the `sql` captured
+ * here — callers cannot pass an independently supplied SQL string (REQ-002).
+ */
+export interface WriteProposal {
+  readonly id: string;
+  readonly sql: string;
+  readonly approvalToken: string;
+  /** Epoch milliseconds (`Date.now()` timestamp) after which the proposal is rejected (REQ-009). */
+  readonly expiresAt: number;
+}
+
+/** Successful outcome of {@link Connector.executeApprovedWrite} (REQ-005). */
+export interface WriteExecutionResult {
+  status: "executed";
+  rowsAffected: number;
+}
+
+export type ExecuteWriteOutcome = WriteExecutionResult | ConnectorError;
+
 export interface Connector {
   connect(config: ConnectionConfig): Promise<ConnectOutcome>;
   disconnect(): Promise<void>;
   introspectSchema(): Promise<IntrospectSchemaOutcome>;
   executeReadQuery(sql: string): Promise<ExecuteReadQueryOutcome>;
+  /**
+   * SPEC-DB-005 (REQ-002) — the confirm half of the two-phase write gate.
+   * Executes the SQL captured inside `proposal` ONLY when `approvalToken`
+   * is valid for that exact proposal's content (id + sql + expiresAt);
+   * never executes an independently supplied SQL string.
+   */
+  executeApprovedWrite(proposal: WriteProposal, approvalToken: string): Promise<ExecuteWriteOutcome>;
 }
 
 /** Type guard narrowing a {@link ConnectOutcome} to the success branch. */

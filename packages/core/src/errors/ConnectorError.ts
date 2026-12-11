@@ -12,7 +12,14 @@ export type ConnectorErrorReason =
   | "timeout"
   | "read_only_violation"
   | "not_connected"
-  | "unknown";
+  | "unknown"
+  // SPEC-DB-005 — write-approval-gate error reasons (REQ-007/018, REQ-009,
+  // REQ-011, REQ-010/019). Added as a structural-typing-compatible extension
+  // of this discriminated union; isConnectorError() needs no change.
+  | "not_a_write_statement"
+  | "proposal_expired"
+  | "proposal_already_consumed"
+  | "approval_token_mismatch";
 
 export interface ConnectorError {
   status: "error";

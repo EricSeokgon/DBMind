@@ -5,7 +5,10 @@ export type {
   ConnectOutcome,
   QueryResult,
   ExecuteReadQueryOutcome,
-  IntrospectSchemaOutcome
+  IntrospectSchemaOutcome,
+  WriteProposal,
+  WriteExecutionResult,
+  ExecuteWriteOutcome
 } from "./connector/Connector.js";
 export { isConnectionSuccess } from "./connector/Connector.js";
 
@@ -25,6 +28,21 @@ export type { ConnectorErrorReason, ConnectorError } from "./errors/ConnectorErr
 export { createConnectorError, isConnectorError } from "./errors/ConnectorError.js";
 
 export { isReadOnlyQuery, assertReadOnlyQuery, ReadOnlyViolationError } from "./safety/readOnlyGuard.js";
+
+export {
+  isWriteStatement,
+  assertWriteStatement,
+  NotAWriteStatementError
+} from "./safety/writeStatementGuard.js";
+
+export type { ProposeWriteOptions, ProposeWriteOutcome } from "./safety/writeProposalGate.js";
+export {
+  proposeWrite,
+  verifyApprovalToken,
+  isProposalExpired,
+  DEFAULT_TTL_MS,
+  MAX_TTL_MS
+} from "./safety/writeProposalGate.js";
 
 export type { CredentialStore } from "./credentials/CredentialStore.js";
 export { EnvCredentialStore } from "./credentials/EnvCredentialStore.js";
