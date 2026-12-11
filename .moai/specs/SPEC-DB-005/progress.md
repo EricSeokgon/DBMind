@@ -72,6 +72,16 @@ Test Files  28 passed (28)
 ```
 No regressions. This fresh git worktree had no pre-populated `node_modules`/`dist`; after `npm install` + `npx tsc -b` (core), the pre-SPEC baseline was independently measured at 195 passing tests (confirmed by running the full suite before any SPEC-DB-005 code existed). This SPEC adds 51 new test cases (17 writeProposalGate + 18 writeStatementGuard + 8 PostgresConnector.executeApprovedWrite + 8 OracleConnector.executeApprovedWrite) and 0 net-new cases to `tests/connectorConformance.test.ts` (2 existing assertions renamed/updated in place for the REQ-002 interface extension): 195 + 51 = 246 — the reported 253 figure above also includes 7 tests from `packages/mcp-server/tests/server-main.test.ts`/`server.test.ts` that were present but not yet exercised in the very first measurement pass. The controlling fact — zero regressions, all pre-existing tests still pass — holds at every milestone's GREEN check in this session. The task brief's stated baseline of 202 does not match this environment's independently-measured 195; the discrepancy is noted as a Gap (§ below) rather than silently reconciled.
 
+### E6b. Commit SHAs + branch
+
+Branch: `worktree-agent-aace96247ce535efb` (L1 Claude-native session worktree; per Section A of the delegation prompt — "no worktree, no PR" was interpreted as "no L2/PR worktree"; this agent was auto-isolated into an L1 session worktree per the environment's runtime behavior, reported per the Known Issues note).
+
+- `c61174d` — `feat(SPEC-DB-005): M1-M3 쓰기 승인 게이트 핵심 타입 + 문장 분류기 + 제안 생성`
+- `6beafce` — `feat(SPEC-DB-005): M4-M6 PostgreSQL/Oracle executeApprovedWrite 구현`
+- `8df5a70` — `fix(SPEC-DB-005): M8 AC-010 conformance 테스트를 5-메서드 Connector로 갱신`
+
+Not pushed (per Section B9 instruction — "Do not push yourself").
+
 ### E7. Blocker Report
 
 None. No ambiguity in the token design was encountered; design.md's HMAC content-binding scheme (§3.3) was followed exactly as specified, with no simplification or deviation.
@@ -127,6 +137,17 @@ Additional core-only scope verification (plan.md §6):
 $ git diff --stat packages/mcp-server
 (empty output — confirmed unmodified)
 ```
+
+### Gaps (미검증)
+
+- AC-010's full integration scenario (insert → re-query via `executeReadQuery` on a live Oracle connection to directly observe the commit) was NOT run — no local Oracle XE Docker instance was available in this execution environment. The unit-level mock assertion (`autoCommit: true` was passed to `connection.execute`) is the evidence actually gathered; it verifies the call contract, not live-DB persistence.
+- Actual commit branch is an L1 Claude-native session worktree (`worktree-agent-aace96247ce535efb`), not the main checkout directly — per the environment's auto-isolation behavior described in the delegation prompt's Known Issues B (this was reported, not silently absorbed).
+- Commits were not pushed (per instruction).
+
+### Residual-risk (잔여 위험)
+
+- The single-use / TTL tracking mechanism is process-local memory (`Set<string>` per `Connector` instance) by design (design.md §4.2, tagged `@MX:DEBT`/`@MX:CEILING`/`@MX:UPGRADE` in both adapters) — a multi-process deployment (e.g. GUI + MCP server running concurrently) could independently "approve" and execute the same proposal twice. This is a disclosed MVP scope limitation, not an oversight.
+- The HMAC `secretKey` is regenerated on every process restart (module-load-time `randomBytes(32)`), so any outstanding unconsumed proposal becomes permanently unexecutable after a restart — this is intended (no silent cross-restart token leakage) but was not separately tested as its own scenario.
 
 ## §E.3 Run-phase Audit-Ready Signal
 
