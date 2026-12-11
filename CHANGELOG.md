@@ -36,3 +36,14 @@ All notable changes to this project are documented in this file.
   - 인수 기준 AC-001 ~ AC-009b, AC-010(코드 리뷰) ~ AC-012 총 13건 전체 PASS.
   - 테스트 13개 신규 추가(모노레포 전체 189 → 202개 전부 PASS), 빌드/린트 클린, TypeScript strict 타입 에러 0건.
   - Residual-risk: 실 PostgreSQL/Oracle 엔진에 연결된 상태의 MCP 호스트(Claude Desktop 등) 통합 세션은 미실행 — 모킹 기반 유닛 테스트로만 검증됨(기존 3개 도구와 동일한 검증 수준).
+
+- **SPEC-DB-005**: 쓰기 승인 게이트 — DDL/DML 제안·승인·실행 2단계 API (Oracle + PostgreSQL). **DBMind가 처음으로 데이터베이스에 "쓸" 수 있게 되었다** — 지금까지의 모든 SPEC(`SPEC-DB-001`, `SPEC-API-002`, `SPEC-DB-003`, `SPEC-API-004`)은 의도적으로 읽기 전용이었으며, 본 SPEC이 그 공백을 메운다. `product.md` §3.4·`interview.md` Round 8에서 확정된 유일한 안전장치 — **승인-후-실행(approval-before-execution)** — 을 `packages/core` 라이브러리 레이어에 기계적으로 강제한다.
+  - `@dbmind/core` (`packages/core/src/safety`): `proposeWrite(sql)` — 후보 SQL을 단일 DDL/DML 쓰기 문으로 분류하고, 문장 자체·고유 식별자·내용에 암호학적으로 묶인 승인 토큰(HMAC-SHA256)·유효 기간(TTL)을 포획한 불변 "쓰기 제안"을 반환한다(`writeProposalGate.ts`). 분류기는 기존 `readOnlyGuard.ts`(`SPEC-DB-001` REQ-009)를 재사용·수정하지 않고 완전히 독립적으로 재구현했다(`writeStatementGuard.ts`).
+  - `Connector` 인터페이스에 `executeApprovedWrite(proposal, approvalToken)` 메서드 추가 — Oracle adapter와 PostgreSQL adapter 양쪽 모두 구현. 토큰이 제안 생성 당시의 내용(SQL·식별자·만료 시각)과 정확히 일치할 때만, 제안에 포획된 SQL을 실행한다. 토큰 검증 실패·만료·재사용 시도는 모두 구조화된 에러(`approval_token_mismatch`/`proposal_expired`/`proposal_already_consumed`)로 보고된다.
+  - **TOCTOU 방지**: 승인 토큰은 제안의 "식별자"가 아니라 "내용"(`id|sql|expiresAt`)에 묶인 HMAC이므로, 제안 생성 후 내용이 변조되면 토큰 검증이 자동으로 실패한다. 토큰 비교는 `node:crypto`의 `timingSafeEqual`(상수 시간 비교)을 사용해 타이밍 사이드채널을 차단한다. 난수는 모두 `node:crypto`의 CSPRNG `randomBytes` 기반(`Math.random()` 사용 없음).
+  - **단일 사용(single-use) + 유효 기간(TTL) 강제**: 이미 실행된 제안의 재사용은 거부되며, 만료된 제안은 토큰이 정확해도 실행이 거부된다.
+  - **범위: core-only — 아직 GUI나 MCP 도구로 노출되지 않음.** 이 쓰기 안전장치는 현재 `packages/core`와 두 엔진 adapter에만 존재하며, `packages/mcp-server`는 수정하지 않았다(변경 없음을 `git diff --stat`으로 확인). 사람이 실제로 제안된 SQL을 보고 승인/거부를 입력하는 UX(CLI 프롬프트, GUI 다이얼로그, MCP 클라이언트 확인)는 이 SPEC의 범위가 아니며, 별도의 후속 SPEC(MCP 노출, GUI 승인 다이얼로그)이 필요하다.
+  - **안전장치는 승인-후-실행 하나뿐 — 자동 롤백/undo 없음.** `interview.md` Round 8이 명시한 대로, 실행 후 되돌리는 메커니즘(트랜잭션 롤백, 백업 기반 undo)은 의도적으로 구현하지 않았다.
+  - **동시성 범위 한정(disclosed MVP limitation)**: 단일 사용·TTL 추적은 `Connector` 인스턴스별 프로세스-로컬 메모리(`Set<string>`)에 의존한다 — GUI와 MCP 서버가 동시에 실행되며 같은 제안을 공유하는 다중 프로세스 시나리오의 분산 집행 보장은 범위 밖이며, 코드에 `@MX:DEBT`/`@MX:CEILING`/`@MX:UPGRADE`로 명시적으로 기록되어 있다.
+  - 인수 기준 AC-001 ~ AC-015 전체(15/15) PASS. 테스트 51개 신규 추가(모노레포 전체 202 → 253개 전부 PASS), 빌드/타입체크 클린(4개 패키지), 린트 클린(0 에러/0 경고), `packages/core/src/safety/` 커버리지 98.07%.
+  - Residual-risk: AC-010(Oracle commit durability)의 실 DB 재조회 통합 시나리오는 이번 환경에 로컬 Oracle XE가 없어 유닛 레벨 mock assertion으로 대체 검증됨; HMAC `secretKey`는 프로세스 재시작마다 재생성되어 재시작 전 미실행 제안은 영구히 무효화됨(의도된 동작, 별도 시나리오 테스트는 미실행).

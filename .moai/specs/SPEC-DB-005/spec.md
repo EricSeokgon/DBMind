@@ -2,7 +2,7 @@
 id: SPEC-DB-005
 title: "쓰기 승인 게이트 — DDL/DML 제안·승인·실행 2단계 API (Oracle + PostgreSQL)"
 version: "0.1.4"
-status: in-progress
+status: completed
 created: 2026-12-10
 updated: 2026-12-11
 author: ircp

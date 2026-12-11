@@ -10,6 +10,20 @@ plan_status: audit-ready
 plan_complete_at: 2026-12-10
 artifacts: spec.md, plan.md, acceptance.md, design.md, research.md
 
+## §F Phase 4 Mode Selection
+
+Input parameters: tier=L (REQ-count driven, 20 REQs; core-only scope unchanged), scope≈6-8 files (packages/core/src/safety/{writeStatementGuard,writeProposalGate}.ts + 2 adapter executeApprovedWrite methods + tests), domain count=1 (TypeScript backend, extends @dbmind/core), file language mix=100% TypeScript, concurrency benefit=LOW (coding-heavy, security-sensitive sequential milestones), Agent Teams prereqs=not requested.
+
+Mode evaluation:
+- direct: not selected — non-trivial, security-sensitive new module
+- fanout: not selected — single domain, coding-heavy
+- sweep: not selected — not mechanical/uniform-transform
+- serial: selected — single-domain coding-heavy, sequential dependency chain (statement classifier → token binding → adapter execution methods)
+
+Decision: serial
+
+Justification: Same rationale as prior SPECs. Dependency (SPEC-DB-001) confirmed status: completed. Security-sensitive design (HMAC token binding, timing-safe comparison) benefits from single-agent sequential focus rather than parallel fan-out.
+
 ## §E.2 Run-phase Evidence
 
 ### E1. AC Binary PASS/FAIL Matrix (15/15 PASS)
@@ -162,4 +176,23 @@ m1_to_mN_commit_strategy: per-milestone-group commits, direct to main (Route A H
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-_<pending sync-phase>_
+sync_complete_at: 2026-12-11
+sync_commit_sha: pending-backfill-SPEC-DB-005-sync
+sync_status: complete
+changelog_entry_position: CHANGELOG.md [Unreleased] § Added, after SPEC-API-004 entry
+frontmatter_status_transitions:
+  spec_md: "in-progress → completed"
+mx_tag_validation:
+  writeProposalGate_ts: "@MX:ANCHOR present (proposeWrite/executeApprovedWrite 토큰 바인딩 계약) — pre-existing, verified, no changes needed"
+  writeStatementGuard_ts: "no high-fan-in/danger-zone markers required — pure classifier, single caller"
+  OracleConnector_executeApprovedWrite: "@MX:DEBT/@MX:CEILING/@MX:UPGRADE/@MX:SPEC present (process-local single-use tracking) — pre-existing, verified"
+  PostgresConnector_executeApprovedWrite: "@MX:DEBT/@MX:CEILING/@MX:UPGRADE/@MX:SPEC present (process-local single-use tracking) — pre-existing, verified"
+docs_updated:
+  - CHANGELOG.md (new [Unreleased] entry — first write-capable feature milestone)
+  - README.md (status line + new "쓰기 승인 게이트" subsection)
+notes: >
+  First write-capable SPEC in the project (SPEC-DB-001/API-002/DB-003/API-004 were all
+  read-only). Core-only scope confirmed unchanged — packages/mcp-server untouched
+  (git diff --stat empty, per progress.md §E.2 E10). No MCP tool or GUI exposes
+  proposeWrite/executeApprovedWrite yet; both are explicitly deferred follow-ups
+  per spec.md §6.
