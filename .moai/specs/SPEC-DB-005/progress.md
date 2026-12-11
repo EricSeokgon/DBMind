@@ -177,7 +177,7 @@ m1_to_mN_commit_strategy: per-milestone-group commits, direct to main (Route A H
 ## §E.4 Sync-phase Audit-Ready Signal
 
 sync_complete_at: 2026-12-11
-sync_commit_sha: pending-backfill-SPEC-DB-005-sync
+sync_commit_sha: a29b8d1
 sync_status: complete
 changelog_entry_position: CHANGELOG.md [Unreleased] § Added, after SPEC-API-004 entry
 frontmatter_status_transitions:
