@@ -8,9 +8,17 @@ import type {
   ConnectionConfig,
   ConnectOutcome,
   ExecuteReadQueryOutcome,
-  IntrospectSchemaOutcome
+  ExecuteWriteOutcome,
+  IntrospectSchemaOutcome,
+  WriteProposal
 } from "@dbmind/core";
-import { assertReadOnlyQuery, createConnectorError, ReadOnlyViolationError } from "@dbmind/core";
+import {
+  assertReadOnlyQuery,
+  createConnectorError,
+  isProposalExpired,
+  ReadOnlyViolationError,
+  verifyApprovalToken
+} from "@dbmind/core";
 import { mapPgError } from "./errorMapping.js";
 import { buildPostgresSchemaIR } from "./schemaMapping.js";
 import type { PgColumnRow, PgForeignKeyRow, PgIndexRow, PgPrimaryKeyRow } from "./schemaMapping.js";
@@ -65,6 +73,12 @@ const INDEXES_QUERY = `
 
 export class PostgresConnector implements Connector {
   private pool: Pool | null = null;
+
+  // @MX:DEBT: [AUTO] single-use 추적이 이 Connector 인스턴스의 프로세스-로컬 메모리(Set<string>)에만 의존
+  // @MX:CEILING: 단일 프로세스·단일 Connector 인스턴스 생존 기간 내에서만 안전
+  // @MX:UPGRADE: 멀티 프로세스 동시 승인 지원이 실제 요구사항이 될 때(예: GUI+MCP 동시 운용) 공유 저장소(파일 락, 로컬 DB 등) 기반으로 교체
+  // @MX:SPEC: SPEC-DB-005 design.md §4.2
+  private readonly consumedProposalIds = new Set<string>();
 
   async connect(config: ConnectionConfig): Promise<ConnectOutcome> {
     const pool = new Pool({
@@ -135,6 +149,38 @@ export class PostgresConnector implements Connector {
       const columns = result.fields.map((f) => f.name);
       const rows = result.rows.map((row: Record<string, unknown>) => columns.map((c) => row[c]));
       return { columns, rows };
+    } catch (err) {
+      return mapPgError(err);
+    }
+  }
+
+  /**
+   * SPEC-DB-005 (REQ-002, REQ-005, REQ-006, REQ-009, REQ-010/019, REQ-011,
+   * REQ-012) — the confirm half of the two-phase write gate. Verification
+   * order mirrors `proposeWrite`'s content-binding contract: a tampered or
+   * forged proposal is caught by the HMAC recompute BEFORE expiry/consumption
+   * are even considered, so a tampered `sql` never reaches `pool.query`.
+   */
+  async executeApprovedWrite(proposal: WriteProposal, approvalToken: string): Promise<ExecuteWriteOutcome> {
+    if (!this.pool) {
+      return createConnectorError("not_connected", "executeApprovedWrite() called before connect()");
+    }
+    if (!verifyApprovalToken(proposal, approvalToken)) {
+      return createConnectorError(
+        "approval_token_mismatch",
+        "approval token does not match this proposal's bound content (id/sql/expiresAt)"
+      );
+    }
+    if (isProposalExpired(proposal)) {
+      return createConnectorError("proposal_expired", "write proposal has expired");
+    }
+    if (this.consumedProposalIds.has(proposal.id)) {
+      return createConnectorError("proposal_already_consumed", "write proposal has already been executed");
+    }
+    try {
+      const result = await this.pool.query(proposal.sql);
+      this.consumedProposalIds.add(proposal.id);
+      return { status: "executed", rowsAffected: result.rowCount ?? 0 };
     } catch (err) {
       return mapPgError(err);
     }

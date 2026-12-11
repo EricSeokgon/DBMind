@@ -13,9 +13,17 @@ import type {
   ConnectionConfig,
   ConnectOutcome,
   ExecuteReadQueryOutcome,
-  IntrospectSchemaOutcome
+  ExecuteWriteOutcome,
+  IntrospectSchemaOutcome,
+  WriteProposal
 } from "@dbmind/core";
-import { assertReadOnlyQuery, createConnectorError, ReadOnlyViolationError } from "@dbmind/core";
+import {
+  assertReadOnlyQuery,
+  createConnectorError,
+  isProposalExpired,
+  ReadOnlyViolationError,
+  verifyApprovalToken
+} from "@dbmind/core";
 import { mapOracleError } from "./errorMapping.js";
 import { buildOracleSchemaIR } from "./schemaMapping.js";
 import type { OracleColumnRow, OracleForeignKeyRow, OracleIndexRow, OraclePrimaryKeyRow } from "./schemaMapping.js";
@@ -24,7 +32,10 @@ import type { OracleColumnRow, OracleForeignKeyRow, OracleIndexRow, OraclePrimar
  * engine-local — this type never crosses the public {@link Connector} surface. */
 interface OracleDbConnection {
   close(): Promise<void>;
-  execute(sql: string, ...rest: unknown[]): Promise<{ rows?: unknown[]; metaData?: { name: string }[] }>;
+  execute(
+    sql: string,
+    ...rest: unknown[]
+  ): Promise<{ rows?: unknown[]; metaData?: { name: string }[]; rowsAffected?: number }>;
 }
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 5000;
@@ -128,6 +139,12 @@ function toIndexRow(raw: Record<string, unknown>): OracleIndexRow {
 export class OracleConnector implements Connector {
   private connection: OracleDbConnection | null = null;
 
+  // @MX:DEBT: [AUTO] single-use 추적이 이 Connector 인스턴스의 프로세스-로컬 메모리(Set<string>)에만 의존
+  // @MX:CEILING: 단일 프로세스·단일 Connector 인스턴스 생존 기간 내에서만 안전
+  // @MX:UPGRADE: 멀티 프로세스 동시 승인 지원이 실제 요구사항이 될 때(예: GUI+MCP 동시 운용) 공유 저장소(파일 락, 로컬 DB 등) 기반으로 교체
+  // @MX:SPEC: SPEC-DB-005 design.md §4.2
+  private readonly consumedProposalIds = new Set<string>();
+
   async connect(config: ConnectionConfig): Promise<ConnectOutcome> {
     try {
       const connection = (await oracledb.getConnection({
@@ -186,6 +203,42 @@ export class OracleConnector implements Connector {
       const columns = (result.metaData ?? []).map((m) => m.name);
       const rows = (result.rows ?? []) as unknown[][];
       return { columns, rows };
+    } catch (err) {
+      return mapOracleError(err);
+    }
+  }
+
+  /**
+   * SPEC-DB-005 (REQ-002, REQ-005, REQ-006, REQ-009, REQ-010/019, REQ-011,
+   * REQ-012, plan.md §2.5/design.md §5) — the confirm half of the two-phase
+   * write gate.
+   *
+   * @MX:NOTE: [AUTO] node-oracledb의 autoCommit 기본값은 false다 — executeReadQuery는
+   * 조회이므로 이 문제가 드러나지 않았지만(research.md §4), 쓰기 경로는 명시적으로
+   * { autoCommit: true }를 전달하지 않으면 실행은 성공해도 커밋되지 않아 연결 종료 시
+   * 조용히 롤백될 위험이 있다. PostgresConnector의 pool.query는 기본적으로 자동
+   * 커밋되므로 이 비대칭은 Oracle adapter에만 해당한다.
+   */
+  async executeApprovedWrite(proposal: WriteProposal, approvalToken: string): Promise<ExecuteWriteOutcome> {
+    if (!this.connection) {
+      return createConnectorError("not_connected", "executeApprovedWrite() called before connect()");
+    }
+    if (!verifyApprovalToken(proposal, approvalToken)) {
+      return createConnectorError(
+        "approval_token_mismatch",
+        "approval token does not match this proposal's bound content (id/sql/expiresAt)"
+      );
+    }
+    if (isProposalExpired(proposal)) {
+      return createConnectorError("proposal_expired", "write proposal has expired");
+    }
+    if (this.consumedProposalIds.has(proposal.id)) {
+      return createConnectorError("proposal_already_consumed", "write proposal has already been executed");
+    }
+    try {
+      const result = await this.connection.execute(proposal.sql, [], { autoCommit: true });
+      this.consumedProposalIds.add(proposal.id);
+      return { status: "executed", rowsAffected: result.rowsAffected ?? 0 };
     } catch (err) {
       return mapOracleError(err);
     }
